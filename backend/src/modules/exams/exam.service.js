@@ -3,7 +3,8 @@ import { ExamQuestion } from './examPaper.model.js'
 import { ROLES } from '../users/roles.js'
 import { ApiError } from '../../utils/ApiError.js'
 import { escapeRegex, parsePagination } from '../../utils/pagination.js'
-import { recordAudit } from '../audit/audit.service.js'
+import { recordAudit, SYSTEM_ACTOR } from '../audit/audit.service.js'
+import { emitToExam } from '../../realtime/io.js'
 
 /** Examination management (PRD 8.6). */
 
@@ -245,6 +246,63 @@ export async function transition(id, verb, auth, req, metadata = {}) {
   })
 
   return updated
+}
+
+/**
+ * Closes every examination whose window has shut (PRD 9.5 "background
+ * reconciliation").
+ *
+ * Without this, a LIVE paper whose `endTime` passed stays LIVE until a human
+ * notices — the invigilator's dashboard keeps reporting a running room and the
+ * HOD sees an examination that ended hours ago. The clock is the actor here,
+ * so this deliberately does not go through `transition()`: that path asserts
+ * a human's management rights and needs a request to audit against.
+ *
+ * The write carries the same `status` guard as `transition()`, plus an
+ * `endTime` re-check, so two sweeps racing — or a sweep racing an HOD who is
+ * clicking "complete" right now — cannot both win or move a paper that has
+ * been rescheduled. Only the exams actually moved are returned, so the job's
+ * count is true rather than optimistic.
+ */
+export async function completeExpiredExams({ now = new Date() } = {}) {
+  const candidates = await Exam.find({
+    status: { $in: [EXAM_STATUS.SCHEDULED, EXAM_STATUS.LIVE, EXAM_STATUS.PAUSED] },
+    endTime: { $lte: now },
+  }).select('_id status title endTime')
+
+  const completed = []
+  for (const exam of candidates) {
+    const updated = await Exam.findOneAndUpdate(
+      { _id: exam._id, status: exam.status, endTime: { $lte: now } },
+      { $set: { status: EXAM_STATUS.COMPLETED }, $inc: { revision: 1 } },
+      { new: true },
+    )
+    if (!updated) continue // another sweep or an HOD got there first
+
+    await recordAudit({
+      actorId: SYSTEM_ACTOR.userId,
+      actorRole: SYSTEM_ACTOR.role,
+      action: 'EXAM_COMPLETED',
+      targetType: 'exam',
+      targetId: updated._id,
+      metadata: {
+        title: updated.title,
+        from: exam.status,
+        to: EXAM_STATUS.COMPLETED,
+        reason: 'END_TIME_PASSED',
+        endTime: updated.endTime.toISOString(),
+      },
+      req: null,
+    })
+
+    // PRD 8.11 — a room waiting on a live poll must not keep counting a paper
+    // that has just closed.
+    emitToExam(updated._id, 'exam:completed', { title: updated.title })
+
+    completed.push(updated)
+  }
+
+  return completed
 }
 
 export default { list, get, create, update, transition }

@@ -13,7 +13,9 @@
     "test:phase4": "node tests/phase4-api.mjs",
     "test:phase5": "node tests/phase5-api.mjs",
     "test:phase6": "node tests/phase6-api.mjs",
-    "test:phase7": "node tests/phase7-api.mjs"
+    "test:phase7": "node tests/phase7-api.mjs",
+    "test:jobs": "node tests/jobs-unit.mjs",
+    "test:phase8": "node tests/phase8-sweep.mjs"
   },
   "engines": {
     "node": ">=20"

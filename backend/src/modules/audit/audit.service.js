@@ -2,6 +2,14 @@ import { AuditLog } from './audit.model.js'
 import { logger } from '../../config/logger.js'
 
 /**
+ * The actor for work with no human behind it: background sweeps, seeds,
+ * migrations. PRD 8.16 requires an actor on every entry, and "the clock did
+ * this" is itself the honest answer — a null id with role SYSTEM records that
+ * nobody clicked, rather than pretending a person was responsible.
+ */
+export const SYSTEM_ACTOR = Object.freeze({ userId: null, role: 'SYSTEM' })
+
+/**
  * Records an important activity (PRD 8.16).
  *
  * Never throws: an audit failure must not break the business operation it

@@ -3,6 +3,7 @@ import { connectDatabase, disconnectDatabase } from './config/db.js'
 import { env } from './config/env.js'
 import { logger } from './config/logger.js'
 import { initRealtime, closeRealtime } from './realtime/io.js'
+import { startJobs, stopJobs } from './jobs/index.js'
 
 async function bootstrap() {
   await connectDatabase()
@@ -20,12 +21,19 @@ async function bootstrap() {
   // port to expose and no extra CORS surface.
   await initRealtime(server)
 
+  // PRD Phase 8 — scheduled reconciliation. Started after the database so the
+  // first tick cannot fire against a closed connection.
+  startJobs()
+
   let shuttingDown = false
   async function shutdown(signal) {
     if (shuttingDown) return
     shuttingDown = true
     logger.info(`${signal} received — shutting down gracefully`)
 
+    // Jobs drain before the database goes: an in-flight sweep must not be
+    // cut off mid-write, and it needs Mongo to finish.
+    await stopJobs().catch(() => {})
     await closeRealtime().catch(() => {})
     server.close(async () => {
       await disconnectDatabase()

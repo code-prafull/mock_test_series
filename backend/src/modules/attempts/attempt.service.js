@@ -2,7 +2,7 @@ import { ApiError } from '../../utils/ApiError.js'
 import { Exam, EXAM_STATUS } from '../exams/exam.model.js'
 import { ExamQuestion } from '../exams/examPaper.model.js'
 import { User } from '../users/user.model.js'
-import { recordAudit } from '../audit/audit.service.js'
+import { recordAudit, SYSTEM_ACTOR } from '../audit/audit.service.js'
 import { OPTION_IDS } from '../questions/question.model.js'
 import { Attempt, ATTEMPT_STATUS } from './attempt.model.js'
 import { StudentAnswer } from './studentAnswer.model.js'
@@ -121,7 +121,7 @@ function endedByExpiry(attempt) {
  * status filter, which makes it safe to call concurrently. The first caller
  * to observe the lapse is the one that records it.
  */
-async function finaliseIfExpired(attempt, context = {}) {
+export async function finaliseIfExpired(attempt, context = {}) {
   if (attempt.status !== ATTEMPT_STATUS.IN_PROGRESS || !isExpired(attempt)) return attempt
 
   const finalised = await Attempt.findOneAndUpdate(
@@ -161,6 +161,37 @@ async function finaliseIfExpired(attempt, context = {}) {
   // PRD 8.12 — an expired paper is still a paper; mark it straight away so
   // the HOD never sees a finished attempt waiting on a manual step.
   return evaluateAfterFinalisation(finalised, context)
+}
+
+/**
+ * Closes every attempt whose deadline has already passed, whether or not the
+ * student ever comes back (PRD 8.10 / 9.5 "background reconciliation").
+ *
+ * This is an accelerant, never the authority: the request path still validates
+ * its own deadline on every read and write, so a sweep that dies changes no
+ * outcome — it only delays the moment the lapse is recorded. `finaliseIfExpired`
+ * keeps the status guard, so running both at once is safe and the first
+ * observer is the one that records it.
+ *
+ * Returns how many this pass actually closed, which is what the job logs.
+ */
+export async function finaliseExpiredAttempts({ now = new Date(), limit = 200 } = {}) {
+  const stale = await Attempt.find({
+    status: ATTEMPT_STATUS.IN_PROGRESS,
+    expiresAt: { $lte: now },
+  })
+    .sort({ expiresAt: 1 })
+    .limit(limit)
+
+  let closed = 0
+  for (const attempt of stale) {
+    const result = await finaliseIfExpired(attempt, { auth: SYSTEM_ACTOR })
+    // Anything that is no longer IN_PROGRESS moved during this pass — by us,
+    // or by a request racing us. Either way the row is no longer stale.
+    if (result?.status !== ATTEMPT_STATUS.IN_PROGRESS) closed += 1
+  }
+
+  return { scanned: stale.length, closed }
 }
 
 /** Loads an attempt and proves it belongs to the requesting student. */

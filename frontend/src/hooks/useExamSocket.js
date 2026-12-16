@@ -65,6 +65,9 @@ export function useExamSocket(examId, { enabled = true } = {}) {
       'attempt:submitted': pulseFrom('attempt:submitted'),
       'attempt:expired': pulseFrom('attempt:expired'),
       'answer:saved': pulseFrom('answer:saved'),
+      // Fired by the Phase 8 sweep when a paper closes on its own clock, so
+      // the room stops reporting a running examination without a refresh.
+      'exam:completed': pulseFrom('exam:completed'),
       'presence:update': onPresence,
     }
 
