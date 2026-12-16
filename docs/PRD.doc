@@ -1,0 +1,1987 @@
+# PRODUCT REQUIREMENTS DOCUMENT (PRD)
+
+# CSE ONLINE EXAMINATION PLATFORM
+### Real-Time Mock Test & Examination Management System
+
+**Document Version:** 2.0
+**Date:** 9 December 2026
+**Product Owner:** CSE Department / Head of Department
+**Product Type:** Web Application
+**Initial Users:** HOD, Faculty, Students
+**Initial Concurrent Capacity:** 500 Students
+**Technology:** MERN Stack (Pure JavaScript)
+**Frontend Hosting:** Vercel or Netlify
+**Backend Hosting:** Render
+
+---
+
+# 1. EXECUTIVE SUMMARY
+
+The CSE Online Examination Platform is a centralized web-based examination and mock test management system designed for the Computer Science and Engineering Department.
+
+The platform will enable the Head of Department (HOD) and authorized faculty members to create, schedule, manage, and conduct online examinations for students.
+
+The system will initially support 500 simultaneous students taking MCQ-based examinations, including questions containing images, diagrams, graphs, flowcharts, and other visual material.
+
+The platform will provide:
+
+- Centralized examination management.
+- Student and faculty management.
+- Image-based MCQ question creation.
+- Scheduled online examinations.
+- Automatic answer saving.
+- Server-controlled examination timers.
+- Real-time student monitoring.
+- Automatic examination submission.
+- Automatic evaluation.
+- Student rankings and result reports.
+- Department-level performance analytics.
+- Secure and reliable examination data storage.
+
+The system must be designed with reliability, security, scalability, and performance as its primary engineering priorities.
+
+# 2. PROBLEM STATEMENT
+
+Conducting mock examinations manually creates several operational challenges.
+
+### Existing challenges
+
+1. Preparing and distributing question papers takes time.
+2. Managing hundreds of students during examinations is difficult.
+3. Manual evaluation requires significant effort.
+4. Maintaining examination records is difficult.
+5. Faculty cannot easily monitor live student participation.
+6. Generating rankings and reports requires additional work.
+7. Students may lose their answers because of network interruptions.
+8. Managing image-based questions through conventional forms is inconvenient.
+
+### Proposed solution
+
+Develop a centralized examination platform where HODs and faculty can manage the complete examination lifecycle from question creation to result publication.
+
+Students will use a web browser to take examinations without installing additional software.
+
+# 3. PRODUCT OBJECTIVES
+
+## 3.1 Primary Objectives
+
+- Support 500 simultaneous examination participants.
+- Provide a centralized examination dashboard.
+- Support single-correct MCQ questions.
+- Support text-based and image-based questions.
+- Allow faculty to create and manage question banks.
+- Provide automated examination scheduling.
+- Save answers reliably.
+- Provide automatic submission after examination expiry.
+- Provide real-time monitoring.
+- Calculate examination results automatically.
+- Generate performance reports.
+- Maintain secure student and examination records.
+
+## 3.2 Success Metrics
+
+| Metric | Target |
+|---|---|
+| Simultaneous students | 500 |
+| Load-test target | 750 simulated users |
+| Acknowledged answer loss | Zero under normal operation |
+| Duplicate answer records | Zero |
+| Examination timer | Server-controlled |
+| Result evaluation | Automated |
+| Monitoring | Near real-time |
+| Network recovery | Resume eligible attempts |
+| Image delivery | CDN-based |
+| Application availability | Measured and monitored |
+
+These are product and engineering targets, not guaranteed performance figures. They must be verified through testing.
+
+# 4. TARGET USERS AND ROLES
+
+The application will support three primary roles.
+
+## 4.1 HOD / Super Admin
+
+The HOD has full administrative control over the CSE department.
+
+### Permissions
+
+- Manage faculty accounts.
+- Manage student accounts.
+- Import students using Excel/CSV.
+- Manage semesters and sections.
+- Manage department information.
+- Create and manage examinations.
+- Assign faculty members to examinations.
+- Schedule examinations.
+- Start, pause, resume, and terminate examinations.
+- Monitor examination participation.
+- View all student results.
+- Publish results.
+- View department analytics.
+- Generate reports.
+- Export examination data.
+- View audit logs.
+- Configure examination policies.
+
+## 4.2 Faculty
+
+Faculty members can manage examinations assigned to them.
+
+### Permissions
+
+- View assigned students.
+- Create question banks.
+- Add and edit MCQs.
+- Upload images for questions and options.
+- Configure marks.
+- Configure negative marking.
+- Create examination papers.
+- Schedule examinations subject to assigned permissions.
+- Monitor examinations.
+- View submissions.
+- Evaluate results automatically through the system.
+- View student performance.
+- Export assigned examination reports.
+
+Faculty members must not access administrative functions without appropriate permissions.
+
+## 4.3 Student
+
+Students can participate in examinations assigned to them.
+
+### Permissions
+
+- Login to the application.
+- View personal profile.
+- View assigned examinations.
+- View examination schedules.
+- Read examination instructions.
+- Start an examination during its permitted window.
+- Attempt MCQ questions.
+- View question images and diagrams.
+- Navigate between questions.
+- Mark questions for review.
+- Change selected answers before submission.
+- View remaining time.
+- Resume eligible active attempts after disconnection.
+- Submit examinations.
+- View results after publication.
+
+Students must not access other students' examination data.
+
+# 5. TECHNOLOGY STACK
+
+The complete application will use the MERN ecosystem with JavaScript.
+
+TypeScript, Java, and Python are not required for the application backend or frontend.
+
+## 5.1 Frontend
+
+| Technology | Purpose |
+|---|---|
+| React.js | User interface |
+| JavaScript | Application development |
+| Vite | Build tooling |
+| Tailwind CSS | UI styling |
+| Redux Toolkit | Application state management |
+| React Router | Routing |
+| Axios | API communication |
+| Socket.IO Client | Real-time events |
+| React Hook Form | Form handling |
+| Zod | Form validation |
+
+## 5.2 Backend
+
+| Technology | Purpose |
+|---|---|
+| Node.js | Backend runtime |
+| Express.js | HTTP API framework |
+| JavaScript | Backend development |
+| ES Modules | Module management |
+| MongoDB | Primary database |
+| Mongoose | Database modeling |
+| Socket.IO | Real-time communication |
+| Redis | Caching and shared state |
+| BullMQ | Background job processing |
+| JWT | Authentication |
+| bcrypt | Password hashing |
+| Zod | Request validation |
+| Pino | Structured logging |
+
+## 5.3 Infrastructure
+
+| Technology | Purpose |
+|---|---|
+| Render | Backend hosting |
+| Vercel | Frontend hosting option |
+| Netlify | Alternative frontend hosting |
+| MongoDB Atlas | Managed database |
+| Managed Redis | Cache and queue infrastructure |
+| Cloudinary | Image storage |
+| CDN | Image delivery |
+| Docker | Application containerization |
+| GitHub | Source code management |
+| k6 | Performance testing |
+| OpenTelemetry | Application observability |
+
+# 6. HOSTING AND DEPLOYMENT ARCHITECTURE
+
+## 6.1 Frontend Hosting
+
+The React frontend will be hosted on either Vercel or Netlify.
+
+**Recommended: Vercel.**
+
+Netlify will be maintained as an alternative deployment option.
+
+Both platforms do not need to host the same production application.
+
+Frontend responsibilities:
+
+- Deliver the React application.
+- Serve static assets.
+- Provide production frontend deployments.
+- Support custom domains and HTTPS.
+- Integrate with GitHub deployment workflows.
+
+## 6.2 Backend Hosting
+
+**Platform: Render**
+
+The backend will run as a persistent Node.js Web Service.
+
+Responsibilities:
+
+- Authentication APIs.
+- Student APIs.
+- Faculty APIs.
+- Examination APIs.
+- Question management APIs.
+- Answer management APIs.
+- Result APIs.
+- Socket.IO connections.
+- Examination monitoring.
+
+The API must not depend on server-instance memory for important application state.
+
+## 6.3 Background Worker Hosting
+
+A separate Render Background Worker will process asynchronous tasks.
+
+Responsibilities:
+
+- Examination evaluation.
+- Result generation.
+- Excel/CSV report generation.
+- PDF report generation.
+- Bulk notifications.
+- Analytics processing.
+- Background audit processing.
+
+BullMQ will manage background jobs through Redis.
+
+## 6.4 Database Hosting
+
+**Platform: MongoDB Atlas**
+
+MongoDB Atlas will store:
+
+- Users.
+- Departments.
+- Examinations.
+- Questions.
+- Examination snapshots.
+- Student attempts.
+- Student answers.
+- Results.
+- Audit logs.
+
+MongoDB will remain the authoritative source of examination data.
+
+## 6.5 Cache and Queue Infrastructure
+
+**Platform: Managed Redis-compatible service.**
+
+Redis will be used for:
+
+- Live student presence.
+- Shared Socket.IO communication.
+- Frequently accessed metadata.
+- Temporary examination monitoring state.
+- Rate limiting.
+- BullMQ job queues.
+
+Redis must not replace MongoDB as permanent storage for examination answers and submissions.
+
+## 6.6 Image Storage
+
+**Platform: Cloudinary**
+
+Question images and option images will be stored in Cloudinary.
+
+Images will be delivered through its image delivery network.
+
+Required functionality:
+
+- Secure uploads.
+- File type validation.
+- File size validation.
+- Image URL storage.
+- Image preview.
+- Image deletion for authorized users.
+- CDN image delivery.
+
+The application must store image references and relevant metadata rather than image binary data in MongoDB.
+
+## 6.7 Deployment Diagram
+
+React Application
+        |
+        v
+Vercel / Netlify
+        |
+        | HTTPS REST API + Socket.IO
+        v
+Render Load Balancing / Web Service
+        |
+        |---- Authentication Module
+        |---- Student Module
+        |---- Examination Module
+        |---- Question Module
+        |---- Attempt Module
+        |---- Answer Module
+        |---- Evaluation Module
+        |---- Monitoring Module
+        |---- Result Module
+        |
+        |---- MongoDB Atlas
+        |---- Redis
+        |---- Cloudinary
+
+Render Background Worker
+        |
+        |---- BullMQ
+        |---- Result Processing
+        |---- Reports
+        |---- Notifications
+
+## 6.8 Environment Variables
+
+### Frontend
+
+- VITE_API_BASE_URL
+- VITE_SOCKET_URL
+
+### Backend
+
+- NODE_ENV
+- PORT
+- MONGODB_URI
+- REDIS_URL
+- JWT_ACCESS_SECRET
+- JWT_REFRESH_SECRET
+- FRONTEND_ORIGIN
+- CLOUDINARY_CLOUD_NAME
+- CLOUDINARY_API_KEY
+- CLOUDINARY_API_SECRET
+- LOG_LEVEL
+
+All private credentials must remain in server-side environment variables. Frontend environment variables must never contain backend secrets.
+
+# 7. APPLICATION MODULES
+
+The platform will contain the following major modules:
+
+1. Authentication and Authorization.
+2. Dashboard and Analytics.
+3. Student Management.
+4. Faculty Management.
+5. Department Management.
+6. Semester and Section Management.
+7. Question Bank Management.
+8. Image Upload Management.
+9. Examination Management.
+10. Examination Scheduling.
+11. Student Examination Engine.
+12. Answer Persistence.
+13. Real-Time Monitoring.
+14. Automatic Evaluation.
+15. Result Management.
+16. Reporting and Export.
+17. Notifications.
+18. Audit Logs.
+19. System Configuration.
+
+# 8. FUNCTIONAL REQUIREMENTS
+
+## 8.1 Authentication and Authorization
+
+The application must provide secure login and role-based access.
+
+### Features
+
+- Login.
+- Logout.
+- JWT authentication.
+- Refresh token mechanism.
+- Password hashing.
+- Password reset.
+- Role-based permissions.
+- Session expiration.
+- Token revocation.
+- Login history.
+
+### Login Assumptions
+
+Students will initially use:
+
+- Roll number.
+- Password.
+
+Faculty and HOD will use institutional credentials.
+
+Students will not be able to create accounts independently.
+
+Accounts will be created by authorized administrators.
+
+Authentication sessions must be handled securely using appropriately configured HTTP-only, Secure, and SameSite cookies where applicable.
+
+## 8.2 Dashboard Management
+
+### HOD Dashboard
+
+The HOD dashboard should display:
+
+- Total students.
+- Total faculty.
+- Total examinations.
+- Upcoming examinations.
+- Live examinations.
+- Completed examinations.
+- Total submissions.
+- Pass percentage.
+- Average student performance.
+- Recent activities.
+
+### Faculty Dashboard
+
+The faculty dashboard should display:
+
+- Assigned examinations.
+- Question banks.
+- Upcoming tests.
+- Active examinations.
+- Completed examinations.
+- Student participation.
+- Recent examination results.
+
+### Student Dashboard
+
+The student dashboard should display:
+
+- Student profile.
+- Upcoming tests.
+- Active tests.
+- Completed examinations.
+- Examination history.
+- Latest results.
+- Notifications.
+
+## 8.3 Student Management
+
+Student records must include:
+
+- Full name.
+- Roll number.
+- Email address.
+- Department.
+- Semester.
+- Section.
+- Account status.
+- Created date.
+
+### Features
+
+- Add student.
+- Edit student.
+- Delete or deactivate student.
+- Search students.
+- Filter by semester.
+- Filter by section.
+- Bulk import students.
+- Export student records.
+- Reset student password.
+
+Excel/CSV imports must validate duplicate roll numbers, missing fields, and invalid records before completion.
+
+## 8.4 Faculty Management
+
+Faculty records must include:
+
+- Full name.
+- Email.
+- Employee ID.
+- Department.
+- Assigned subjects.
+- Account status.
+- Role and permissions.
+
+The HOD must be able to create, update, deactivate, and manage faculty accounts.
+
+## 8.5 Department Management
+
+The platform must support department structures.
+
+Examples:
+
+- CSE.
+- Semester 1 through Semester 8.
+- Section A.
+- Section B.
+
+The department structure must be configurable rather than hard-coded.
+
+## 8.6 Examination Management
+
+Authorized users must be able to create examinations.
+
+### Examination Configuration
+
+| Field | Description |
+|---|---|
+| Exam title | Examination name |
+| Description | Short description |
+| Instructions | Student instructions |
+| Duration | Examination duration |
+| Start time | Scheduled start |
+| End time | Closing time |
+| Total marks | Maximum marks |
+| Passing marks | Passing threshold |
+| Negative marking | Enabled/disabled |
+| Negative marks | Penalty per incorrect answer |
+| Question count | Number of questions |
+| Assigned semester | Eligible semester |
+| Assigned section | Eligible section |
+| Assigned students | Specific student selection |
+| Question order | Sequential/randomized |
+| Option order | Sequential/randomized |
+| Result visibility | Immediate/controlled |
+
+### Examination Status
+
+- Draft.
+- Scheduled.
+- Live.
+- Paused.
+- Completed.
+- Cancelled.
+- Results Published.
+
+### Examination Actions
+
+HOD or authorized faculty may:
+
+- Create examination.
+- Edit draft examination.
+- Publish examination.
+- Schedule examination.
+- Start examination.
+- Pause examination.
+- Resume examination.
+- Terminate examination.
+- Cancel examination.
+- Publish results.
+
+An already published question paper must not be silently modified during an active examination.
+
+## 8.7 Question Bank Management
+
+The platform must support a reusable question bank.
+
+### Supported Question Type
+
+Initial release:
+
+**Single-correct MCQ.**
+
+### Question Fields
+
+- Question text.
+- Question image.
+- Option A.
+- Option B.
+- Option C.
+- Option D.
+- Option images.
+- Correct option.
+- Marks.
+- Negative marks.
+- Subject.
+- Topic.
+- Difficulty.
+- Explanation.
+- Created by.
+- Created date.
+
+### Question Management Features
+
+- Add question.
+- Edit question.
+- Delete question.
+- Preview question.
+- Search question.
+- Filter by topic.
+- Filter by difficulty.
+- Upload question image.
+- Upload option images.
+- Bulk import questions.
+- Add questions to examinations.
+- Reuse questions.
+
+### Image Requirements
+
+Accepted formats:
+
+- JPG.
+- JPEG.
+- PNG.
+- WebP.
+
+Initial maximum upload size: 5 MB per image, configurable by the administrator.
+
+The system should support:
+
+- Mathematical diagrams.
+- Flowcharts.
+- Graphs.
+- Computer architecture diagrams.
+- Circuit diagrams.
+- Data structure diagrams.
+- Operating system diagrams.
+- Other academic images.
+
+Images must be validated, securely stored, and delivered through CDN infrastructure.
+
+## 8.8 Examination Paper Management
+
+Faculty should be able to create question papers from the existing question bank or add new questions.
+
+Paper configuration:
+
+- Total questions.
+- Total marks.
+- Examination duration.
+- Question sequence.
+- Marks per question.
+- Negative marking.
+- Random question order.
+- Random option order.
+
+The published exam should preserve a stable snapshot of its question wording, options, marks, and answer key.
+
+Question bank modifications must not affect an already published examination.
+
+## 8.9 Student Examination Interface
+
+The examination page must provide a clean and distraction-free environment.
+
+### Interface Components
+
+1. Examination title.
+2. Student name and roll number.
+3. Countdown timer.
+4. Question number.
+5. Question text.
+6. Question image.
+7. Answer options.
+8. Previous button.
+9. Next button.
+10. Mark for Review.
+11. Question navigation palette.
+12. Submit Examination button.
+13. Answer-save status.
+
+### Question Statuses
+
+- Not Visited.
+- Not Answered.
+- Answered.
+- Marked for Review.
+- Answered and Marked for Review.
+
+### Student Actions
+
+- Select an answer.
+- Change an answer.
+- Navigate between questions.
+- Mark a question for review.
+- Remove review status.
+- Submit an examination.
+
+Students must receive a submission confirmation before manual finalization.
+
+## 8.10 Examination Engine
+
+The examination engine is the highest-priority module.
+
+It controls:
+
+- Examination start.
+- Student eligibility.
+- Attempt creation.
+- Question delivery.
+- Answer saving.
+- Examination timing.
+- Network recovery.
+- Submission.
+- Evaluation triggering.
+
+### Examination Start Flow
+
+1. Student logs in.
+2. Student selects assigned examination.
+3. Backend validates assignment.
+4. Backend checks examination availability.
+5. Backend checks for an existing eligible attempt.
+6. Backend creates or resumes the attempt.
+7. Backend calculates the expiry timestamp.
+8. Backend provides the permitted question paper.
+9. Student starts answering questions.
+
+### Server-Controlled Timer
+
+Store:
+
+- startedAt.
+- expiresAt.
+- submittedAt.
+- status.
+
+The backend determines whether an answer or submission request is still valid.
+
+The browser countdown timer is only for presentation.
+
+Changing the device clock must not extend examination time.
+
+### Answer Saving
+
+Every answer change must be saved through the backend.
+
+Required behavior:
+
+- Validate student access.
+- Validate attempt status.
+- Validate expiry time.
+- Validate question membership.
+- Validate selected option.
+- Save answer in MongoDB.
+- Return acknowledgment after persistence succeeds.
+
+Use an upsert strategy and a unique compound index on:
+
+attemptId + questionId
+
+Requests must be idempotent so retries do not create duplicate answers.
+
+The frontend should maintain a temporary pending-answer queue to recover from network failures.
+
+Only confirmed server acknowledgments should be displayed as durably saved.
+
+### Network Disconnection and Recovery
+
+If the student loses internet connectivity:
+
+- Preserve the existing attempt.
+- Retain previously saved answers.
+- Record the disconnection or last activity.
+- Allow eligible reconnection.
+- Revalidate the attempt and deadline.
+- Restore saved answers.
+- Retry pending answer changes safely.
+- Prevent duplicate attempts.
+
+The system must not grant extra time merely because a student disconnects.
+
+### Examination Expiry
+
+At expiry:
+
+- Reject new answer updates.
+- Finalize the attempt.
+- Record submission time.
+- Prevent subsequent answer changes.
+- Trigger result evaluation.
+
+A background expiry worker may assist with finalization, but every answer and submission request must independently validate the server-controlled expiry timestamp.
+
+### Manual Submission
+
+When a student manually submits:
+
+1. Verify the authenticated user.
+2. Verify attempt ownership.
+3. Verify attempt status.
+4. Verify pending answer persistence.
+5. Atomically finalize the attempt.
+6. Record submission timestamp.
+7. Trigger evaluation.
+
+The finalization process must be idempotent.
+
+## 8.11 Real-Time Examination Monitoring
+
+The HOD and assigned faculty must be able to monitor examinations live.
+
+### Monitoring Information
+
+- Total assigned students.
+- Students not started.
+- Students attempting.
+- Students submitted.
+- Students disconnected.
+- Answering progress.
+- Last activity.
+- Submission count.
+- Remaining exam time.
+
+### Status Definitions
+
+**Not Started:** The student has not created an examination attempt.
+
+**Attempting:** The student has an active attempt.
+
+**Disconnected:** The last known client connection has been lost, but the attempt remains active.
+
+**Submitted:** The attempt has been finalized.
+
+A network disconnect must not automatically invalidate an attempt.
+
+### Technology
+
+Socket.IO will provide real-time event communication.
+
+Redis Adapter will synchronize Socket.IO events across multiple backend instances.
+
+The dashboard should use a combination of initial API snapshots, real-time updates, and periodic reconciliation to avoid stale monitoring information.
+
+## 8.12 Automatic Evaluation
+
+The evaluation engine will evaluate submitted MCQ attempts.
+
+### Evaluation Rules
+
+- Correct answer: Award configured marks.
+- Incorrect answer: Deduct configured negative marks when enabled.
+- Unanswered question: Zero marks.
+
+Formula:
+
+Obtained Marks = Correct Answer Marks - Incorrect Answer Penalties
+
+### Evaluation Output
+
+- Student name.
+- Roll number.
+- Examination name.
+- Total questions.
+- Attempted questions.
+- Correct answers.
+- Incorrect answers.
+- Unanswered questions.
+- Obtained marks.
+- Total marks.
+- Percentage.
+- Pass/fail.
+- Rank.
+
+Evaluation must use the server-side answer key.
+
+Students must never receive correct-answer information through normal examination APIs.
+
+## 8.13 Result Management
+
+The result management module must support:
+
+- Individual results.
+- Examination-wise results.
+- Semester-wise results.
+- Section-wise results.
+- Department-level results.
+- Highest marks.
+- Lowest marks.
+- Average marks.
+- Pass percentage.
+- Student rankings.
+- Question-wise response analysis.
+
+### Result Publication
+
+The HOD can:
+
+- Publish results.
+- Hold results.
+- Release results to selected groups.
+- Export results.
+- Recalculate authorized results when necessary with an audit trail.
+
+Students can access their own results after publication.
+
+## 8.14 Reporting and Export
+
+The platform must support:
+
+- Student report.
+- Examination report.
+- Department report.
+- Semester report.
+- Section report.
+- Performance report.
+- Attendance/participation report.
+
+Export formats:
+
+- CSV.
+- Excel.
+- PDF.
+
+Large reports must be generated through background jobs rather than blocking API requests.
+
+## 8.15 Notifications
+
+Initial release:
+
+- In-app notifications.
+- Examination announcements.
+- Upcoming examination reminders.
+- Examination started.
+- Examination completed.
+- Results published.
+
+Email and SMS notifications may be considered in a future release.
+
+## 8.16 Audit Logs
+
+Record important activities:
+
+- Login.
+- Logout.
+- Failed login.
+- Examination created.
+- Examination modified.
+- Paper published.
+- Examination started.
+- Examination paused.
+- Examination terminated.
+- Student attempt started.
+- Answer updated.
+- Manual submission.
+- Automatic submission.
+- Result published.
+- Permission changed.
+
+Each log should contain:
+
+- Actor.
+- Action.
+- Target.
+- Timestamp.
+- Relevant metadata.
+
+Audit records should be protected from unauthorized modification.
+
+# 9. BACKEND ARCHITECTURE
+
+## 9.1 Architectural Pattern
+
+Use a **Modular Monolith with Horizontally Scalable Application Instances**.
+
+Do not start with microservices.
+
+The application will run as one logically integrated backend codebase, with clearly separated business modules.
+
+Multiple instances of the same API application may be deployed when required by load testing.
+
+## 9.2 Backend Modules
+
+1. Auth Module.
+2. User Module.
+3. Department Module.
+4. Student Module.
+5. Faculty Module.
+6. Exam Module.
+7. Question Module.
+8. Question Bank Module.
+9. Attempt Module.
+10. Answer Module.
+11. Evaluation Module.
+12. Monitoring Module.
+13. Result Module.
+14. Notification Module.
+15. Audit Module.
+16. Upload Module.
+
+Every module should have defined responsibilities and avoid unnecessary cross-module dependencies.
+
+## 9.3 Backend Architecture Layers
+
+Each module should use the following separation:
+
+- Routes: API endpoint definitions.
+- Controllers: Request and response handling.
+- Services: Business logic.
+- Models: Mongoose data models.
+- Validators: Zod validation schemas.
+- Middleware: Authentication and authorization.
+- Utilities: Reusable helper functionality.
+
+Business logic must not be placed directly inside route handlers.
+
+## 9.4 Redis Responsibilities
+
+Redis will support:
+
+- Student presence tracking.
+- Real-time monitoring state.
+- Socket.IO Adapter.
+- Rate limiting.
+- Frequently accessed examination metadata.
+- BullMQ infrastructure.
+- Temporary distributed coordination.
+
+Important examination records must remain in MongoDB.
+
+## 9.5 BullMQ Responsibilities
+
+Background jobs:
+
+- Automatic result processing.
+- Result report generation.
+- Excel exports.
+- PDF exports.
+- Notification delivery.
+- Large data imports.
+- Analytics calculations.
+- Background reconciliation.
+
+Workers must support retries, controlled concurrency, and idempotent processing.
+
+## 9.6 Socket.IO Events
+
+Suggested initial events:
+
+Student-to-server:
+
+- exam:join
+- exam:leave
+- exam:heartbeat
+- exam:reconnect
+
+Server-to-student:
+
+- exam:status
+- exam:timer-warning
+- exam:expired
+- exam:submitted
+
+Server-to-admin:
+
+- monitoring:student-status
+- monitoring:submission-update
+- monitoring:progress-update
+- monitoring:exam-summary
+
+Socket.IO must not be the primary persistence mechanism for student answers.
+
+Answers must use authenticated, validated, durable backend operations.
+
+# 10. MONGODB DATABASE DESIGN
+
+Initial collections:
+
+## 10.1 users
+
+Fields:
+
+- _id
+- name
+- rollNumber
+- email
+- passwordHash
+- role
+- departmentId
+- semester
+- section
+- isActive
+- createdAt
+- updatedAt
+
+## 10.2 departments
+
+Fields:
+
+- _id
+- name
+- code
+- description
+- createdAt
+
+## 10.3 exams
+
+Fields:
+
+- _id
+- title
+- description
+- instructions
+- duration
+- startTime
+- endTime
+- totalMarks
+- passingMarks
+- negativeMarkingEnabled
+- status
+- assignedGroups
+- createdBy
+- publishedAt
+- createdAt
+- updatedAt
+
+## 10.4 questions
+
+Fields:
+
+- _id
+- questionText
+- questionMedia
+- options
+- correctOptionId
+- marks
+- negativeMarks
+- difficulty
+- subject
+- topic
+- explanation
+- createdBy
+- createdAt
+
+## 10.5 examQuestions
+
+Fields:
+
+- _id
+- examId
+- questionId
+- displayOrder
+- marks
+- negativeMarks
+- questionSnapshot
+
+The published paper must preserve the original question and option content, relevant media references, marks, and answer key.
+
+## 10.6 attempts
+
+Fields:
+
+- _id
+- examId
+- studentId
+- startedAt
+- expiresAt
+- submittedAt
+- status
+- obtainedMarks
+- submissionReason
+- createdAt
+- updatedAt
+
+Attempt statuses:
+
+- IN_PROGRESS
+- SUBMITTED
+- EXPIRED
+- EVALUATION_PENDING
+- EVALUATED
+
+The exact state transitions must be defined and enforced consistently.
+
+## 10.7 studentAnswers
+
+Fields:
+
+- _id
+- attemptId
+- questionId
+- selectedOptionId
+- isMarkedForReview
+- answeredAt
+- updatedAt
+- version
+
+Create a unique compound index on:
+
+{ attemptId: 1, questionId: 1 }
+
+## 10.8 results
+
+Fields:
+
+- _id
+- examId
+- studentId
+- attemptId
+- totalQuestions
+- attemptedQuestions
+- correctAnswers
+- incorrectAnswers
+- unanswered
+- obtainedMarks
+- totalMarks
+- percentage
+- resultStatus
+- publishedAt
+- createdAt
+
+## 10.9 auditLogs
+
+Fields:
+
+- _id
+- actorId
+- action
+- targetType
+- targetId
+- metadata
+- createdAt
+
+## 10.10 Additional Database Requirements
+
+- Create indexes for actual query patterns.
+- Use unique indexes for institutional identifiers.
+- Use pagination on large administrative queries.
+- Avoid unnecessary document duplication.
+- Use transactions only where required and supported by the MongoDB deployment.
+- Keep answer saving independent from expensive reporting operations.
+- Use atomic conditional database updates for attempt finalization.
+- Test backup and restore procedures.
+
+# 11. HIGH-LEVEL API REQUIREMENTS
+
+All APIs should use a consistent JSON response format and centralized error handling.
+
+Suggested API base path:
+
+/api/v1
+
+## Authentication
+
+- POST /auth/login
+- POST /auth/logout
+- POST /auth/refresh
+- POST /auth/forgot-password
+- POST /auth/reset-password
+- GET /auth/me
+
+## Students
+
+- POST /students
+- GET /students
+- GET /students/:id
+- PATCH /students/:id
+- DELETE /students/:id
+- POST /students/import
+- GET /students/export
+
+## Faculty
+
+- POST /faculty
+- GET /faculty
+- GET /faculty/:id
+- PATCH /faculty/:id
+- DELETE /faculty/:id
+
+## Departments
+
+- POST /departments
+- GET /departments
+- PATCH /departments/:id
+
+## Examinations
+
+- POST /exams
+- GET /exams
+- GET /exams/:id
+- PATCH /exams/:id
+- POST /exams/:id/publish
+- POST /exams/:id/start
+- POST /exams/:id/pause
+- POST /exams/:id/resume
+- POST /exams/:id/terminate
+- POST /exams/:id/cancel
+
+## Questions
+
+- POST /questions
+- GET /questions
+- GET /questions/:id
+- PATCH /questions/:id
+- DELETE /questions/:id
+- POST /questions/import
+- POST /questions/upload-image
+
+## Attempts
+
+- POST /exams/:examId/attempts
+- GET /attempts/:attemptId
+- GET /attempts/:attemptId/questions
+- POST /attempts/:attemptId/submit
+
+## Answers
+
+- PUT /attempts/:attemptId/answers/:questionId
+- GET /attempts/:attemptId/answers
+
+## Results
+
+- GET /exams/:examId/results
+- GET /results/:resultId
+- POST /exams/:examId/results/publish
+- GET /results/export
+
+## Monitoring
+
+- GET /exams/:examId/monitoring
+- GET /exams/:examId/monitoring/summary
+
+All endpoints must apply authentication, authorization, validation, and appropriate ownership/assignment checks.
+
+This is an initial API inventory, not a final implementation contract. Request schemas, response schemas, pagination, error codes, and authorization rules must be documented before development.
+
+# 12. SECURITY REQUIREMENTS
+
+Security is particularly important because students will be taking scheduled examinations.
+
+## Authentication Security
+
+- Hash passwords using bcrypt.
+- Use short-lived access tokens.
+- Rotate or revoke refresh sessions where appropriate.
+- Store production secrets securely.
+- Protect cookies with suitable security attributes.
+- Enforce role-based access.
+
+## Examination Security
+
+- Never expose correct options to student clients.
+- Validate student assignment for every exam operation.
+- Enforce the server-controlled deadline.
+- Prevent post-submission answer modification.
+- Prevent duplicate active attempts.
+- Keep published question papers immutable.
+- Audit administrative operations.
+- Restrict access to examination results.
+
+## API Security
+
+- HTTPS.
+- CORS allowlist.
+- Rate limiting.
+- Zod input validation.
+- MongoDB query validation.
+- NoSQL injection protection.
+- Secure error handling.
+- Request-size limits.
+- File upload validation.
+- Authentication and authorization middleware.
+
+## Image Security
+
+- Validate allowed content types.
+- Validate file signatures where practical.
+- Enforce file-size limits.
+- Use authenticated or appropriately signed upload workflows.
+- Restrict image access when question confidentiality requires it.
+- Never accept arbitrary file paths from clients.
+
+# 13. NON-FUNCTIONAL REQUIREMENTS
+
+## 13.1 Performance
+
+The application must support 500 simultaneously active students.
+
+Provisional engineering targets:
+
+| Metric | Target |
+|---|---:|
+| Concurrent students | 500 |
+| Stress-test users | 750 |
+| Common API p95 | Under 500 ms |
+| Answer-save API p95 | Under 500 ms |
+| Monitoring visibility | Within 2 seconds |
+| Duplicate answer records | Zero |
+| Confirmed answer loss | Zero under normal operation |
+
+Targets must be measured under documented production-like test conditions.
+
+## 13.2 Reliability
+
+- Save answers durably.
+- Support temporary network disconnections.
+- Support eligible attempt recovery.
+- Keep API instances stateless.
+- Prevent duplicate finalization.
+- Retry background jobs safely.
+- Monitor MongoDB and Redis connectivity.
+- Maintain backups.
+- Test recovery procedures.
+- Never silently acknowledge a failed answer save.
+
+## 13.3 Scalability
+
+- Support additional Node.js API instances.
+- Use Redis for shared transient state.
+- Use Socket.IO Redis Adapter.
+- Use background workers for CPU-intensive and lengthy jobs.
+- Use database indexes.
+- Use pagination.
+- Use CDN image delivery.
+- Load-test before changing production capacity.
+
+## 13.4 Availability
+
+Production availability must be monitored and reported.
+
+Availability objectives will be finalized after the selected hosting plans and deployment topology have been tested.
+
+## 13.5 Usability
+
+- Responsive desktop and tablet interfaces.
+- Simple examination navigation.
+- Visible answer-save status.
+- Readable images and question text.
+- Clear confirmation dialogs.
+- Keyboard-accessible navigation.
+- Easy-to-use administrative dashboards.
+
+# 14. PERFORMANCE AND LOAD TESTING
+
+The application must be load-tested before the first real examination.
+
+Use k6 for performance testing.
+
+## Test Scenarios
+
+### Scenario 1: Simultaneous Login
+
+Simulate 500 students logging in during a short time window.
+
+Measure:
+
+- API response time.
+- Authentication success rate.
+- MongoDB performance.
+- CPU and memory usage.
+
+### Scenario 2: Simultaneous Examination Start
+
+Simulate 500 students starting the same examination.
+
+Measure:
+
+- Attempt creation latency.
+- Database writes.
+- Duplicate attempt prevention.
+- API error rate.
+
+### Scenario 3: Answer Saving
+
+Simulate students answering questions at realistic intervals.
+
+Measure:
+
+- Answer-save latency.
+- Database write throughput.
+- Duplicate records.
+- Failed requests.
+- Retry behavior.
+
+### Scenario 4: Simultaneous Submission
+
+Simulate 500 students submitting within a short time window.
+
+Measure:
+
+- Finalization success.
+- Database contention.
+- Queue backlog.
+- Evaluation completion.
+- Duplicate result prevention.
+
+### Scenario 5: Network Disconnection
+
+Simulate temporary disconnections and reconnections.
+
+Verify:
+
+- Saved answers remain available.
+- Attempts can be resumed.
+- Pending changes are safely retried.
+- Deadlines are enforced.
+
+### Scenario 6: Failure Recovery
+
+Test:
+
+- Backend instance restart.
+- Redis interruption.
+- MongoDB temporary unavailability.
+- Worker restart.
+- Socket disconnection.
+- Image delivery failure.
+
+Production capacity must be chosen based on these test results.
+
+# 15. USER INTERFACE REQUIREMENTS
+
+## HOD Dashboard
+
+Pages:
+
+- Login.
+- Overview dashboard.
+- Student management.
+- Faculty management.
+- Department management.
+- Semester management.
+- Section management.
+- Examination management.
+- Question bank.
+- Live monitoring.
+- Results.
+- Analytics.
+- Reports.
+- Audit logs.
+- Settings.
+
+## Faculty Dashboard
+
+Pages:
+
+- Login.
+- Overview dashboard.
+- Assigned students.
+- Question bank.
+- Question editor.
+- Examination creation.
+- Examination management.
+- Live monitoring.
+- Results.
+- Reports.
+
+## Student Dashboard
+
+Pages:
+
+- Login.
+- Student dashboard.
+- Profile.
+- Upcoming examinations.
+- Active examinations.
+- Examination instructions.
+- Examination interface.
+- Submission confirmation.
+- Examination history.
+- Results.
+- Notifications.
+
+# 16. EXAMINATION WORKFLOW
+
+## HOD Workflow
+
+1. Login.
+2. Open administration dashboard.
+3. Create or verify student accounts.
+4. Assign faculty.
+5. Create or approve examination.
+6. Assign semesters and sections.
+7. Schedule examination.
+8. Monitor participation.
+9. Close examination.
+10. Review results.
+11. Publish results.
+12. Download reports.
+
+## Faculty Workflow
+
+1. Login.
+2. Open faculty dashboard.
+3. Create or select question bank.
+4. Add MCQs and images.
+5. Prepare examination paper.
+6. Configure marks and duration.
+7. Submit examination for authorization if required.
+8. Monitor examination.
+9. Review results.
+10. Export reports.
+
+## Student Workflow
+
+1. Login.
+2. View upcoming examination.
+3. Open examination instructions.
+4. Confirm readiness.
+5. Start test.
+6. Answer questions.
+7. Review marked questions.
+8. Submit examination or allow automatic expiry submission.
+9. View submission confirmation.
+10. View result after publication.
+
+# 17. PROJECT STRUCTURE REQUIREMENTS
+
+The codebase will be maintained as a monorepo.
+
+exam-platform/
+
+    frontend/
+        src/
+            assets/
+            components/
+            features/
+            pages/
+            layouts/
+            hooks/
+            services/
+            store/
+            routes/
+            utils/
+
+    backend/
+        src/
+            config/
+            modules/
+                auth/
+                users/
+                students/
+                faculty/
+                departments/
+                exams/
+                questions/
+                attempts/
+                answers/
+                evaluation/
+                monitoring/
+                results/
+                notifications/
+                audit/
+            middleware/
+            queues/
+            workers/
+            sockets/
+            utils/
+            shared/
+            app.js
+            server.js
+
+        tests/
+        Dockerfile
+        package.json
+
+    docker-compose.yml
+    README.md
+    .gitignore
+
+Use JavaScript ES Modules for all frontend and backend source code.
+
+Each backend module should maintain separation between:
+
+- Routes.
+- Controllers.
+- Services.
+- Models.
+- Validators.
+
+# 18. DEVELOPMENT PHASES
+
+## Phase 1: Project Foundation
+
+- Initialize GitHub repository.
+- Set up frontend.
+- Set up backend.
+- Configure JavaScript ES Modules.
+- Configure MongoDB.
+- Configure environment variables.
+- Establish error handling.
+- Establish logging.
+- Configure Docker for local development.
+
+## Phase 2: Authentication and User Management
+
+- Login.
+- JWT authentication.
+- Role-based authorization.
+- HOD management.
+- Faculty management.
+- Student management.
+- Excel/CSV student import.
+
+## Phase 3: Examination Management
+
+- Department structure.
+- Semester and section management.
+- Examination creation.
+- Scheduling.
+- Examination lifecycle.
+- Faculty assignment.
+
+## Phase 4: Question Bank
+
+- Question CRUD.
+- MCQ options.
+- Question image upload.
+- Option image upload.
+- Marks configuration.
+- Negative marking.
+- Question import.
+- Paper creation.
+- Published question snapshots.
+
+## Phase 5: Examination Engine
+
+- Student examination interface.
+- Examination attempt creation.
+- Server-controlled timer.
+- Answer saving.
+- Question navigation.
+- Mark for review.
+- Network recovery.
+- Manual submission.
+- Automatic expiry handling.
+
+## Phase 6: Real-Time Monitoring
+
+- Socket.IO.
+- Redis.
+- Socket.IO Redis Adapter.
+- Student presence.
+- Monitoring dashboard.
+- Submission status.
+
+## Phase 7: Evaluation and Results
+
+- Automatic evaluation.
+- Result generation.
+- Rankings.
+- Department analytics.
+- CSV/Excel reports.
+- PDF reports.
+- Result publication.
+
+## Phase 8: Background Jobs
+
+- BullMQ.
+- Worker deployment.
+- Result processing.
+- Report generation.
+- Notifications.
+- Background imports.
+
+## Phase 9: Testing and Production Deployment
+
+- Functional testing.
+- API testing.
+- Security testing.
+- Load testing.
+- Failure recovery testing.
+- MongoDB backup testing.
+- Render deployment.
+- Vercel or Netlify deployment.
+- Production monitoring.
+
+# 19. TESTING REQUIREMENTS
+
+The following testing categories are mandatory.
+
+## Unit Testing
+
+Test:
+
+- Authentication services.
+- Permission checks.
+- Examination rules.
+- Answer validation.
+- Timer calculations.
+- Evaluation logic.
+
+## Integration Testing
+
+Test:
+
+- Authentication APIs.
+- Student APIs.
+- Examination APIs.
+- Question APIs.
+- Answer persistence.
+- Result generation.
+- MongoDB operations.
+- Redis integration.
+- Background workers.
+
+## End-to-End Testing
+
+Test:
+
+- HOD creates examination.
+- Faculty prepares question paper.
+- Student starts examination.
+- Student answers questions.
+- Student refreshes browser.
+- Student disconnects and reconnects.
+- Student submits examination.
+- HOD publishes results.
+
+## Performance Testing
+
+Test with:
+
+- 100 users.
+- 250 users.
+- 500 users.
+- 750 simulated users.
+
+## Security Testing
+
+Test:
+
+- Unauthorized access.
+- Student access to other attempts.
+- Access to correct answers.
+- Expired tokens.
+- Invalid requests.
+- Duplicate submissions.
+- Unauthorized image access.
+- Role escalation.
+
+# 20. ACCEPTANCE CRITERIA
+
+The first production deployment will be accepted when:
+
+1. HOD can manage faculty and students.
+2. Faculty can create MCQ questions.
+3. Questions can contain images.
+4. HOD can schedule examinations.
+5. Assigned students can access examinations.
+6. Students can attempt questions.
+7. Answers are saved reliably.
+8. The timer is controlled by the server.
+9. Students can resume eligible interrupted attempts.
+10. Automatic submission works correctly.
+11. Faculty can monitor examination participation.
+12. The system can evaluate MCQ answers.
+13. HOD can publish results.
+14. Students can view their own published results.
+15. The system passes the agreed 500-student load test.
+16. Security tests pass.
+17. Backup and recovery procedures have been verified.
+
+# 21. INITIAL RELEASE SCOPE
+
+The initial product release will focus on reliable MCQ examinations.
+
+### Included
+
+- Three user roles.
+- Student and faculty management.
+- Department, semester, and section management.
+- MCQ question bank.
+- Image-based questions.
+- Examination scheduling.
+- Student examination interface.
+- Countdown timer.
+- Automatic answer saving.
+- Automatic submission.
+- Live monitoring.
+- Automatic evaluation.
+- Basic results and rankings.
+- CSV/Excel reports.
+- Render deployment.
+- Vercel or Netlify frontend deployment.
+
+### Not Included in Initial Release
+
+- Online coding compiler.
+- Descriptive answer evaluation.
+- AI-based proctoring.
+- Facial recognition.
+- Webcam recording.
+- Mobile application.
+- Payment integration.
+- Public student registration.
+- Complex microservices.
+
+These features may be considered for future versions.
+
+# 22. RISKS AND MITIGATION
+
+| Risk | Mitigation |
+|---|---|
+| High concurrent traffic | Load testing and horizontal scaling |
+| Lost answer updates | Durable save acknowledgment and retry |
+| Duplicate requests | Idempotency and unique indexes |
+| Database overload | Indexing and query optimization |
+| Redis outage | Graceful failure and operational recovery |
+| Backend restart | Persistent database state and resumable attempts |
+| Network disconnection | Attempt recovery |
+| Image loading delays | CDN and optimized images |
+| Unauthorized access | RBAC and ownership validation |
+| Large submission burst | Efficient finalization and background evaluation |
+| Socket disconnection | Reconnection and periodic reconciliation |
+| Hosting resource limits | Capacity testing and appropriate plans |
+
+# 23. PRODUCT ASSUMPTIONS AND OPEN DECISIONS
+
+The following assumptions will be used for initial development unless changed by the HOD.
+
+| Area | Initial assumption |
+|---|---|
+| Concurrent capacity | 500 students |
+| Question type | Single-correct MCQ |
+| Question images | Supported |
+| Programming language | JavaScript |
+| Architecture | Modular monolith |
+| Frontend | React.js |
+| Backend | Node.js + Express.js |
+| Database | MongoDB Atlas |
+| Real-time | Socket.IO |
+| Cache | Redis |
+| Queue | BullMQ |
+| Backend hosting | Render |
+| Frontend hosting | Vercel, with Netlify as alternative |
+| Image storage | Cloudinary |
+| Student accounts | Admin-created |
+| Timer | Server-controlled |
+| Answer saving | Persistent API operation |
+| Results | HOD-controlled publication |
+
+### Decisions to confirm before production
+
+1. Should students access examinations from anywhere or only through college Wi-Fi?
+2. Will students login using roll number and password?
+3. Should one student be allowed to use only one device per examination?
+4. Should students be able to resume after changing devices?
+5. Should the HOD have permission to extend an active examination?
+6. Should results be published automatically or only by the HOD?
+7. What is the required retention period for historical examination records?
+
+These settings must remain configurable wherever possible.
+
+# 24. FINAL PRODUCT VISION
+
+The CSE Online Examination Platform will provide a centralized and reliable system for conducting departmental mock examinations.
+
+The HOD will manage department-level examinations, faculty will manage question papers, and students will participate in scheduled online tests.
+
+The platform will support image-based MCQs, reliable answer persistence, automatic evaluation, and real-time monitoring.
+
+The primary engineering priority is to ensure that 500 students can participate simultaneously without losing answers or compromising examination integrity.
+
+**The application will be developed using pure JavaScript MERN, with Redis, Socket.IO, and BullMQ as supporting technologies, hosted through Render and Vercel or Netlify.**

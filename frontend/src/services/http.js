@@ -1,0 +1,132 @@
+import axios from 'axios'
+import { API_BASE_URL } from '../config/env'
+import { STORAGE_KEYS } from '../constants'
+import { ApiError, toApiError } from './apiError'
+
+/**
+ * Single axios instance for the whole app.
+ * - Same-origin in dev thanks to the Vite proxy, absolute URL in production.
+ * - `withCredentials` keeps HTTP-only auth cookies flowing once the backend
+ *   issues them (PRD 8.1 requires cookie-based sessions).
+ */
+const api = axios.create({
+  baseURL: API_BASE_URL,
+  withCredentials: true,
+  timeout: 15_000,
+  headers: { 'Content-Type': 'application/json' },
+})
+
+/* ------------------------------------------------------------------ */
+/* Request interceptor                                                 */
+/* ------------------------------------------------------------------ */
+api.interceptors.request.use((config) => {
+  // Fallback only: prefer HTTP-only cookies so XSS cannot steal tokens.
+  const token = localStorage.getItem(STORAGE_KEYS.ACCESS_TOKEN)
+  if (token && !config.headers.Authorization) {
+    config.headers.Authorization = `Bearer ${token}`
+  }
+  return config
+})
+
+/* ------------------------------------------------------------------ */
+/* Response interceptor: refresh once on 401, then surface a clean error */
+/* ------------------------------------------------------------------ */
+let isRefreshing = false
+let waitQueue = []
+
+function flushQueue(error, token = null) {
+  waitQueue.forEach(({ resolve, reject }) => (error ? reject(error) : resolve(token)))
+  waitQueue = []
+}
+
+api.interceptors.response.use(
+  (response) => response,
+  async (error) => {
+    const original = error.config
+    const status = error?.response?.status
+    const isAuthRoute = original?.url?.includes('/auth/')
+
+    if (status === 401 && !original._retried && !isAuthRoute) {
+      original._retried = true
+
+      if (isRefreshing) {
+        // Another refresh is already in flight — queue this request behind it.
+        return new Promise((resolve, reject) => {
+          waitQueue.push({
+            resolve: (token) => {
+              original.headers.Authorization = `Bearer ${token}`
+              resolve(api(original))
+            },
+            reject,
+          })
+        })
+      }
+
+      isRefreshing = true
+      try {
+        const { data } = await axios.post(`${API_BASE_URL}/auth/refresh`, {}, { withCredentials: true })
+        const newToken = data?.data?.accessToken ?? null
+        if (newToken) localStorage.setItem(STORAGE_KEYS.ACCESS_TOKEN, newToken)
+        flushQueue(null, newToken)
+        original.headers.Authorization = newToken ? `Bearer ${newToken}` : undefined
+        return api(original)
+      } catch (refreshError) {
+        localStorage.removeItem(STORAGE_KEYS.ACCESS_TOKEN)
+        localStorage.removeItem(STORAGE_KEYS.REFRESH_TOKEN)
+        flushQueue(toApiError(refreshError))
+        return Promise.reject(toApiError(refreshError))
+      } finally {
+        isRefreshing = false
+      }
+    }
+
+    return Promise.reject(toApiError(error))
+  },
+)
+
+/**
+ * Unwraps `response.data.data` so callers receive the payload directly.
+ * The backend contract is `{ success, message, data }` (PRD 11).
+ */
+export async function request(config) {
+  try {
+    const response = await api(config)
+    return response.data?.data ?? response.data
+  } catch (error) {
+    throw error instanceof ApiError ? error : toApiError(error)
+  }
+}
+
+/** Returns the whole `{ success, message, data, pagination }` envelope. */
+export async function requestFull(config) {
+  try {
+    const response = await api(config)
+    return response.data
+  } catch (error) {
+    throw error instanceof ApiError ? error : toApiError(error)
+  }
+}
+
+export const http = {
+  get: (url, params, config) => request({ method: 'GET', url, params, ...config }),
+  post: (url, body, config) => request({ method: 'POST', url, data: body, ...config }),
+  patch: (url, body, config) => request({ method: 'PATCH', url, data: body, ...config }),
+  put: (url, body, config) => request({ method: 'PUT', url, data: body, ...config }),
+  delete: (url, config) => request({ method: 'DELETE', url, ...config }),
+
+  /**
+   * Paginated list call. The `pagination` block sits *beside* `data` in the
+   * envelope, so the usual `response.data.data` unwrap would discard it —
+   * this returns both halves as one object instead.
+   */
+  list: async (url, params, config) => {
+    const body = await requestFull({ method: 'GET', url, params, ...config })
+    return {
+      items: body?.data ?? [],
+      pagination: body?.pagination ?? null,
+      message: body?.message ?? 'OK',
+    }
+  },
+}
+
+export default api

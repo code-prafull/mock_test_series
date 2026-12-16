@@ -1,0 +1,78 @@
+@import "tailwindcss";
+
+/* ------------------------------------------------------------------ */
+/* Design tokens (Tailwind v4 CSS-first config)                        */
+/* ------------------------------------------------------------------ */
+@theme {
+  --font-sans: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto,
+    "Helvetica Neue", Arial, sans-serif;
+
+  --color-brand-50: #eef2ff;
+  --color-brand-100: #e0e7ff;
+  --color-brand-500: #6366f1;
+  --color-brand-600: #4f46e5;
+  --color-brand-700: #4338ca;
+}
+
+/* ------------------------------------------------------------------ */
+/* Base                                                                */
+/* ------------------------------------------------------------------ */
+@layer base {
+  html {
+    -webkit-text-size-adjust: 100%;
+  }
+
+  body {
+    @apply bg-slate-50 text-slate-900 antialiased;
+    font-family: var(--font-sans);
+  }
+
+  /* Consistent, keyboard-visible focus for the whole app. */
+  :focus-visible {
+    outline: 2px solid var(--color-brand-600);
+    outline-offset: 2px;
+  }
+
+  /* Tabular numbers keep timers and marks from jittering. */
+  .tabular-nums {
+    font-variant-numeric: tabular-nums;
+  }
+}
+
+/* ------------------------------------------------------------------ */
+/* Exam-specific helpers                                               */
+/* ------------------------------------------------------------------ */
+@layer components {
+  /* Question navigation palette squares (PRD 8.9). */
+  .q-palette-btn {
+    @apply flex h-10 w-10 items-center justify-center rounded-lg border text-sm font-medium
+      transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-indigo-500;
+  }
+
+  .q-status-not-visited {
+    @apply border-slate-300 bg-white text-slate-600 hover:border-slate-400;
+  }
+  .q-status-not-answered {
+    @apply border-rose-300 bg-rose-50 text-rose-700;
+  }
+  .q-status-answered {
+    @apply border-emerald-300 bg-emerald-50 text-emerald-700;
+  }
+  .q-status-marked {
+    @apply border-purple-300 bg-purple-50 text-purple-700;
+  }
+  .q-status-answered-marked {
+    @apply border-indigo-400 bg-indigo-100 text-indigo-800;
+  }
+}
+
+/* Reduce motion for users who ask the OS for it. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
