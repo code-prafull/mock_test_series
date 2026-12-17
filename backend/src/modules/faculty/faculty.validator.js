@@ -1,4 +1,5 @@
 import { z } from 'zod'
+import { blankToUndefined } from '../../utils/pagination.js'
 
 const password = z
   .string()
@@ -31,11 +32,18 @@ export const updateFacultySchema = z
     message: 'Provide at least one field to update',
   })
 
+/**
+ * GET /faculty — search, filter, paginate.
+ *
+ * Blank values become `undefined` before coercion, the same way the
+ * student list does: `?isActive=` must read as "no filter", not as a value
+ * outside the enum.
+ */
 export const listFacultySchema = z.object({
-  q: z.string().trim().max(80).optional(),
-  isActive: z.enum(['true', 'false']).optional(),
-  page: z.coerce.number().int().min(1).optional(),
-  limit: z.coerce.number().int().min(1).max(100).optional(),
+  q: z.preprocess(blankToUndefined, z.string().trim().max(80).optional()),
+  isActive: z.preprocess(blankToUndefined, z.enum(['true', 'false']).optional()),
+  page: z.preprocess(blankToUndefined, z.coerce.number().int().min(1).optional()),
+  limit: z.preprocess(blankToUndefined, z.coerce.number().int().min(1).max(100).optional()),
 })
 
 export const resetPasswordSchema = z.object({ password })

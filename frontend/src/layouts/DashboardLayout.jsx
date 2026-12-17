@@ -7,6 +7,7 @@ import { homePathFor } from '../routes/paths'
 import { NavItem } from './NavItem'
 import { navForRole, COMMON_NAV } from './navConfig'
 import { Button } from '../components/ui'
+import { NotificationBell } from '../features/notifications/NotificationBell'
 import { cx } from '../utils/cx'
 
 const ROLE_LABEL = { HOD: 'Head of Department', FACULTY: 'Faculty', STUDENT: 'Student' }
@@ -100,6 +101,9 @@ export function DashboardLayout({ children }) {
           </Link>
 
           <div className="flex items-center gap-3">
+            {/* PRD 9.7 — unread badge plus the five most recent, right where
+                the profile menu already is. */}
+            <NotificationBell />
             <span className="hidden text-sm text-slate-500 sm:inline">{user?.name}</span>
             <span className="flex h-8 w-8 items-center justify-center rounded-full bg-indigo-100 text-sm font-semibold text-indigo-700">
               {user?.name?.charAt(0)?.toUpperCase() || '?'}

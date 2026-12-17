@@ -18,6 +18,8 @@ import questionRoutes from './modules/questions/question.routes.js'
 import uploadRoutes from './modules/uploads/upload.routes.js'
 import attemptRoutes from './modules/attempts/attempt.routes.js'
 import resultRoutes from './modules/results/result.routes.js'
+import notificationRoutes from './modules/notifications/notification.routes.js'
+import auditRoutes from './modules/audit/audit.routes.js'
 import { isDatabaseReady } from './config/db.js'
 
 export function createApp() {
@@ -86,6 +88,10 @@ export function createApp() {
   app.use('/api/v1/attempts', attemptRoutes)
   // PRD 8.13 — a student's own results, never anyone else's.
   app.use('/api/v1/results', resultRoutes)
+  // PRD 8.15 — in-app notifications, always the caller's own inbox.
+  app.use('/api/v1/notifications', notificationRoutes)
+  // PRD 8.16 — the activity trail. HOD only, enforced in the router.
+  app.use('/api/v1/audit', auditRoutes)
 
   /* ---------------- Errors ---------------- */
   app.use(notFoundHandler)

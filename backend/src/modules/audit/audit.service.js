@@ -1,5 +1,6 @@
 import { AuditLog } from './audit.model.js'
 import { logger } from '../../config/logger.js'
+import { escapeRegex } from '../../utils/pagination.js'
 
 /**
  * The actor for work with no human behind it: background sweeps, seeds,
@@ -33,3 +34,92 @@ export async function recordAudit({ actorId = null, actorRole = null, action, ta
 }
 
 export default recordAudit
+
+/* ------------------------------------------------------------------ reads */
+
+/**
+ * The activity trail, newest first (PRD 8.16).
+ *
+ * Actor is populated so the list reads as a person rather than an ObjectId;
+ * rows written by a sweep have `actorId: null` and carry `SYSTEM` in
+ * `actorRole` instead, which is what `toView` falls back to.
+ *
+ * Filters mirror what PRD 8.16 asks a reader to be able to answer: *what*
+ * happened (`action`), *what* it touched (`targetType` / `q`), and *when*
+ * (`from` / `to`).
+ */
+export async function list({
+  page = 1,
+  limit = 25,
+  action = null,
+  targetType = null,
+  from = null,
+  to = null,
+  q = null,
+} = {}) {
+  const filter = {}
+  if (action) filter.action = action
+  if (targetType) filter.targetType = targetType
+
+  if (from || to) {
+    filter.createdAt = {}
+    if (from) filter.createdAt.$gte = new Date(from)
+    if (to) filter.createdAt.$lte = new Date(to)
+  }
+
+  if (q) {
+    const pattern = new RegExp(escapeRegex(q), 'i')
+    filter.$or = [{ action: pattern }, { targetId: pattern }, { 'metadata.title': pattern }]
+  }
+
+  const [rows, total] = await Promise.all([
+    AuditLog.find(filter)
+      .populate('actorId', 'name email role')
+      .sort({ createdAt: -1 })
+      .skip((page - 1) * limit)
+      .limit(limit)
+      .lean(),
+    AuditLog.countDocuments(filter),
+  ])
+
+  return {
+    items: rows.map(toView),
+    pagination: {
+      total,
+      page,
+      limit,
+      totalPages: Math.max(1, Math.ceil(total / limit)),
+      hasNext: page * limit < total,
+      hasPrev: page > 1,
+    },
+  }
+}
+
+/**
+ * Every action the log actually holds, for the filter menu. Read from the
+ * collection rather than a hardcoded list so a new audit point added later
+ * shows up here without a second edit.
+ */
+export async function knownActions() {
+  const rows = await AuditLog.distinct('action')
+  return rows.sort()
+}
+
+function toView(row) {
+  const actor = row.actorId
+  return {
+    id: row._id.toString(),
+    // A populated actor is a document; a sweep's is null and the role says so.
+    actorId: actor ? actor._id.toString() : null,
+    actorName: actor ? actor.name : row.actorId == null ? SYSTEM_ACTOR.role : null,
+    actorEmail: actor ? actor.email : null,
+    actorRole: row.actorRole ?? actor?.role ?? null,
+    action: row.action,
+    targetType: row.targetType,
+    targetId: row.targetId,
+    metadata: row.metadata ?? {},
+    ip: row.ip,
+    userAgent: row.userAgent,
+    createdAt: row.createdAt ? row.createdAt.toISOString() : null,
+  }
+}

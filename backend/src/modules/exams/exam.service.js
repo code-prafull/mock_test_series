@@ -4,6 +4,7 @@ import { ROLES } from '../users/roles.js'
 import { ApiError } from '../../utils/ApiError.js'
 import { escapeRegex, parsePagination } from '../../utils/pagination.js'
 import { recordAudit, SYSTEM_ACTOR } from '../audit/audit.service.js'
+import { notifyStudents, NOTIFICATION_TYPE } from '../notifications/notification.service.js'
 import { emitToExam } from '../../realtime/io.js'
 
 /** Examination management (PRD 8.6). */
@@ -138,13 +139,13 @@ export async function update(id, patch, auth, req) {
 /* ------------------------------------------------------------------ */
 
 const LIFECYCLE = {
-  publish: { from: EXAM_STATUS.DRAFT, to: EXAM_STATUS.SCHEDULED, action: 'EXAM_PUBLISHED' },
-  start: { from: EXAM_STATUS.SCHEDULED, to: EXAM_STATUS.LIVE, action: 'EXAM_STARTED' },
+  publish: { from: EXAM_STATUS.DRAFT, to: EXAM_STATUS.SCHEDULED, action: 'EXAM_PUBLISHED', notify: NOTIFICATION_TYPE.EXAM_ANNOUNCED },
+  start: { from: EXAM_STATUS.SCHEDULED, to: EXAM_STATUS.LIVE, action: 'EXAM_STARTED', notify: NOTIFICATION_TYPE.EXAM_STARTED },
   pause: { from: EXAM_STATUS.LIVE, to: EXAM_STATUS.PAUSED, action: 'EXAM_PAUSED' },
   resume: { from: EXAM_STATUS.PAUSED, to: EXAM_STATUS.LIVE, action: 'EXAM_RESUMED' },
-  complete: { from: [EXAM_STATUS.LIVE, EXAM_STATUS.PAUSED, EXAM_STATUS.SCHEDULED], to: EXAM_STATUS.COMPLETED, action: 'EXAM_COMPLETED' },
+  complete: { from: [EXAM_STATUS.LIVE, EXAM_STATUS.PAUSED, EXAM_STATUS.SCHEDULED], to: EXAM_STATUS.COMPLETED, action: 'EXAM_COMPLETED', notify: NOTIFICATION_TYPE.EXAM_COMPLETED },
   cancel: { from: [EXAM_STATUS.DRAFT, EXAM_STATUS.SCHEDULED, EXAM_STATUS.LIVE, EXAM_STATUS.PAUSED], to: EXAM_STATUS.CANCELLED, action: 'EXAM_CANCELLED' },
-  terminate: { from: [EXAM_STATUS.LIVE, EXAM_STATUS.PAUSED], to: EXAM_STATUS.COMPLETED, action: 'EXAM_TERMINATED' },
+  terminate: { from: [EXAM_STATUS.LIVE, EXAM_STATUS.PAUSED], to: EXAM_STATUS.COMPLETED, action: 'EXAM_TERMINATED', notify: NOTIFICATION_TYPE.EXAM_COMPLETED },
 }
 
 function allows(current, next) {
@@ -245,6 +246,11 @@ export async function transition(id, verb, auth, req, metadata = {}) {
     req,
   })
 
+  // PRD 8.15 — the students who can sit this paper are told, rather than
+  // having to notice the status change themselves. Guarded inside, so a
+  // fan-out problem can never fail an examiner's transition.
+  if (spec.notify) await notifyStudents(updated, spec.notify)
+
   return updated
 }
 
@@ -298,6 +304,9 @@ export async function completeExpiredExams({ now = new Date() } = {}) {
     // PRD 8.11 — a room waiting on a live poll must not keep counting a paper
     // that has just closed.
     emitToExam(updated._id, 'exam:completed', { title: updated.title })
+
+    // PRD 8.15 — closing on the clock is still news to the candidates.
+    await notifyStudents(updated, NOTIFICATION_TYPE.EXAM_COMPLETED)
 
     completed.push(updated)
   }

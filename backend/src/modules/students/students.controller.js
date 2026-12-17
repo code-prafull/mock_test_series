@@ -15,6 +15,12 @@ export const get = asyncHandler(async (req, res) => {
   return ok(res, user.toPublic())
 })
 
+/** GET /students/mine — the caller's own department, read-only (faculty). */
+export const mine = asyncHandler(async (req, res) => {
+  const result = await service.listMine(validated(req, 'query'), req.auth)
+  return paginated(res, { ...result, message: 'Your students retrieved' })
+})
+
 /** POST /students */
 export const create = asyncHandler(async (req, res) => {
   const user = await service.create(req.body, req.auth, req)

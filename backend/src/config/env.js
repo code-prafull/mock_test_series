@@ -27,6 +27,9 @@ const schema = z.object({
   CLOUDINARY_API_SECRET: z.string().optional().default(''),
 
   LOG_LEVEL: z.enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace']).default('info'),
+
+  /** How long before a paper opens that students are reminded (PRD 8.15). */
+  REMINDER_LEAD_MINUTES: z.coerce.number().int().min(1).max(1440).default(15),
 })
 
 const parsed = schema.safeParse(process.env)

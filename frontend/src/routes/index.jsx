@@ -20,6 +20,11 @@ import { ExamAttemptPage } from '../features/attempts/ExamAttemptPage'
 import { StudentResultsPage } from '../features/results/StudentResultsPage'
 import { ExamResultsPage } from '../features/results/ExamResultsPage'
 import { MonitoringPage } from '../features/monitoring/MonitoringPage'
+import { NotificationsInboxPage } from '../features/notifications/NotificationsInboxPage'
+import { AuditLogsPage } from '../features/audit/AuditLogsPage'
+import { StudentsPage } from '../features/students/StudentsPage'
+import { MyStudentsPage } from '../features/students/MyStudentsPage'
+import { FacultyPage } from '../features/faculty/FacultyPage'
 
 /** Keeps navigation honest while later phases are still being built. */
 const todo = (title, description, phase) => (
@@ -57,28 +62,17 @@ export const router = createBrowserRouter([
                 path: 'profile',
                 element: todo('Profile', 'Update your contact details and password.', 'Phase 2'),
               },
+              // Every role has an inbox — the backend scopes it to whoever is
+              // signed in, and only students are ever fanned out to today.
+              { path: 'notifications', element: <NotificationsInboxPage /> },
 
               /* ---- HOD only ---- */
               {
                 element: <RequireAuth roles={[ROLES.HOD]} />,
                 children: [
                   { path: 'hod', element: <HodDashboard /> },
-                  {
-                    path: 'hod/students',
-                    element: todo(
-                      'Student management',
-                      'Add, edit, search and bulk-import student accounts.',
-                      'Phase 2',
-                    ),
-                  },
-                  {
-                    path: 'hod/faculty',
-                    element: todo(
-                      'Faculty management',
-                      'Create and manage faculty accounts and permissions.',
-                      'Phase 2',
-                    ),
-                  },
+                  { path: 'hod/students', element: <StudentsPage /> },
+                  { path: 'hod/faculty', element: <FacultyPage /> },
                   {
                     path: 'hod/departments',
                     element: <DepartmentsPage />,
@@ -99,10 +93,7 @@ export const router = createBrowserRouter([
                   { path: 'hod/results/:examId', element: <ExamResultsPage /> },
                   { path: 'hod/monitoring', element: <MonitoringPage /> },
                   { path: 'hod/monitoring/:examId', element: <MonitoringPage /> },
-                  {
-                    path: 'hod/audit-logs',
-                    element: todo('Audit logs', 'Review important system activities.', 'Phase 2'),
-                  },
+                  { path: 'hod/audit-logs', element: <AuditLogsPage /> },
                 ],
               },
 
@@ -127,14 +118,7 @@ export const router = createBrowserRouter([
                   { path: 'faculty/results/:examId', element: <ExamResultsPage /> },
                   { path: 'faculty/monitoring', element: <MonitoringPage /> },
                   { path: 'faculty/monitoring/:examId', element: <MonitoringPage /> },
-                  {
-                    path: 'faculty/students',
-                    element: todo(
-                      'My students',
-                      'Students assigned to your semesters and sections.',
-                      'Phase 2',
-                    ),
-                  },
+                  { path: 'faculty/students', element: <MyStudentsPage /> },
                 ],
               },
 
@@ -145,14 +129,8 @@ export const router = createBrowserRouter([
                   { path: 'student', element: <StudentDashboard /> },
                   { path: 'student/exams', element: <StudentExamsPage /> },
                   { path: 'student/results', element: <StudentResultsPage /> },
-                  {
-                    path: 'student/notifications',
-                    element: todo(
-                      'Notifications',
-                      'Examination announcements and reminders.',
-                      'Phase 7',
-                    ),
-                  },
+                  // Kept so old links and bookmarks still land somewhere real.
+                  { path: 'student/notifications', element: <NotificationsInboxPage /> },
                 ],
               },
 

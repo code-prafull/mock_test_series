@@ -8,6 +8,36 @@ export async function list(query) {
   return accounts.listAccounts(ROLES.STUDENT, query)
 }
 
+/**
+ * A faculty member's own students — the "My Students" screen.
+ *
+ * The account model has no per-semester teaching assignment; the only link
+ * between a faculty member and a cohort is `department`. So this reads as
+ * "everybody studying in your department", with the caller's own department
+ * forced server-side — a query param can never widen it.
+ *
+ * A faculty member whose profile has no department gets an empty page
+ * rather than the whole directory: silently widening the scope would hand
+ * out accounts they were never meant to list.
+ */
+export async function listMine(query, actor) {
+  const me = await accounts.getAccount(ROLES.FACULTY, actor.userId)
+  const page = query.page ?? 1
+  const limit = query.limit ?? 25
+
+  if (!me.department) {
+    return { items: [], total: 0, page, limit }
+  }
+
+  return accounts.listAccounts(ROLES.STUDENT, {
+    ...query,
+    department: me.department,
+    // A class list is active students: whatever the caller asked for, a
+    // deactivated account is not somebody you can still examine.
+    isActive: 'true',
+  })
+}
+
 export function get(id) {
   return accounts.getAccount(ROLES.STUDENT, id)
 }

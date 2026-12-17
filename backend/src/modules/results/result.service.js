@@ -13,6 +13,7 @@ import { ROLES } from '../users/roles.js'
 
 import { Result } from './result.model.js'
 import { gradeAttempt } from './grading.js'
+import { notifyStudents, NOTIFICATION_TYPE } from '../notifications/notification.service.js'
 
 /**
  * Evaluation & result management (PRD 8.12 / 8.13 / 8.14).
@@ -489,6 +490,11 @@ export async function publishResults(examId, auth, req) {
     metadata: { released: release.modifiedCount, title: exam.title },
     req,
   })
+
+  // PRD 8.15 — the release itself is the news. Guarded inside, and upserted
+  // against {userId, type, examId}, so holding and re-releasing results
+  // cannot tell a student the same thing twice.
+  await notifyStudents(exam, NOTIFICATION_TYPE.RESULTS_PUBLISHED)
 
   return {
     examId: exam._id.toString(),

@@ -33,7 +33,7 @@ export const NAV_ITEMS = [
   // Student
   { label: 'Examinations', path: '/student/exams', icon: '📋', roles: [ROLES.STUDENT] },
   { label: 'Results', path: '/student/results', icon: '🏅', roles: [ROLES.STUDENT] },
-  { label: 'Notifications', path: '/student/notifications', icon: '🔔', roles: [ROLES.STUDENT] },
+  { label: 'Notifications', path: '/notifications', icon: '🔔', roles: [ROLES.STUDENT] },
 ]
 
 /** Role-agnostic links that appear for everybody. */

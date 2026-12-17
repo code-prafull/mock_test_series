@@ -81,6 +81,12 @@ const examSchema = new Schema(
     publishedAt: { type: Date, default: null },
     /** Results -> students (PRD 8.13). Separate from `publishedAt`. */
     resultsPublishedAt: { type: Date, default: null },
+    /**
+     * Claim stamp for the "starting soon" reminder (PRD 8.15). null means the
+     * reminder is still owed; a timestamp means it has been sent, so the
+     * sweep can run every tick without telling anyone twice.
+     */
+    reminderSentAt: { type: Date, default: null },
 
     /** Incremented whenever the status changes — used for optimistic checks. */
     revision: { type: Number, default: 0 },

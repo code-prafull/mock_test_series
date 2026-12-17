@@ -107,6 +107,20 @@ export async function requestFull(config) {
   }
 }
 
+/**
+ * Drops empty values from a query object.
+ *
+ * Filter UIs hold `''` for "no filter", and axios happily serialises that to
+ * `?semester=` — which `z.coerce.number()` then turns into `0` and rejects
+ * against `min(1)`. The result is a "Validation failed" on a screen that
+ * never asked for a filter, so empties are removed before they leave.
+ */
+export function cleanParams(params) {
+  return Object.fromEntries(
+    Object.entries(params ?? {}).filter(([, value]) => value !== '' && value != null),
+  )
+}
+
 export const http = {
   get: (url, params, config) => request({ method: 'GET', url, params, ...config }),
   post: (url, body, config) => request({ method: 'POST', url, data: body, ...config }),

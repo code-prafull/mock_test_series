@@ -12,6 +12,17 @@ import {
 
 const router = Router()
 
+// A faculty member's read-only view of their own department's students.
+// Declared *before* the HOD-only guard below: Express runs middleware in
+// declaration order, so the guard would otherwise reject this route too.
+router.get(
+  '/mine',
+  authenticate,
+  authorize(ROLES.FACULTY),
+  validate(listStudentsSchema, 'query'),
+  controller.mine,
+)
+
 // PRD 11 — Students (HOD only)
 router.use(authenticate, authorize(ROLES.HOD))
 
