@@ -83,3 +83,24 @@ export const resetPassword = asyncHandler(async (req, res) => {
   await authService.resetPassword(req.body)
   return ok(res, null, 'Password updated')
 })
+
+/** PATCH /auth/me — the signed-in user edits their own display name. */
+export const updateProfile = asyncHandler(async (req, res) => {
+  const user = await authService.updateProfile(req.auth.userId, req.body, req)
+  return ok(res, user, 'Profile updated')
+})
+
+/**
+ * POST /auth/change-password
+ *
+ * Changing the password bumps `tokenVersion`, which revokes *every*
+ * outstanding token — including this request's own. Fresh tokens are
+ * therefore issued back and re-set as cookies, or the person who just
+ * changed their password would be signed out of the session they used to
+ * change it.
+ */
+export const changePassword = asyncHandler(async (req, res) => {
+  const tokens = await authService.changePassword(req.auth.userId, req.body, req)
+  setAuthCookies(res, tokens)
+  return ok(res, { accessToken: tokens.accessToken }, 'Password updated')
+})

@@ -239,3 +239,46 @@ export const cookieMaxAge = {
   access: ttlToMs(env.JWT_ACCESS_TTL),
   refresh: ttlToMs(env.JWT_REFRESH_TTL),
 }
+
+/**
+ * Self-service profile edit (PRD — "update your contact details").
+ *
+ * Only `name` is writable, and that is deliberate rather than an
+ * oversight:
+ *  - `email` is the login identifier for every role, so changing it
+ *    without a verification step would let an account lock itself out;
+ *  - `semester`, `section`, `department`, `rollNumber` and
+ *    `assignedSubjects` are academic assignments the HOD makes. A student
+ *    who could edit their own semester would silently move themselves
+ *    between examination cohorts.
+ *
+ * The schema strips anything else, so an unexpected key never reaches
+ * here — `patch.name` is simply absent rather than trusted.
+ */
+export async function updateProfile(userId, patch, req) {
+  const user = await User.findById(userId)
+  if (!user) throw ApiError.unauthorized('Session is no longer valid')
+
+  const changed = []
+  if (typeof patch.name === 'string' && patch.name && patch.name !== user.name) {
+    user.name = patch.name
+    changed.push('name')
+  }
+
+  // Nothing to write: return the current profile rather than a no-op save.
+  if (changed.length === 0) return user.toPublic()
+
+  await user.save()
+
+  await recordAudit({
+    actorId: user._id,
+    actorRole: user.role,
+    action: 'PROFILE_UPDATED',
+    targetType: 'user',
+    targetId: user._id,
+    metadata: { fields: changed },
+    req,
+  })
+
+  return user.toPublic()
+}

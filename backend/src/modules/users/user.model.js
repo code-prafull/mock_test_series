@@ -100,7 +100,11 @@ userSchema.methods.toPublic = function toPublic() {
     departmentId: this.departmentId ? this.departmentId.toString() : null,
     semester: this.semester ?? null,
     section: this.section ?? null,
+    // Staff only — meaningful on a faculty profile, an empty list for the
+    // other two roles.
+    assignedSubjects: this.assignedSubjects ?? [],
     isActive: this.isActive,
+    lastLoginAt: this.lastLoginAt ?? null,
     createdAt: this.createdAt,
   }
 }

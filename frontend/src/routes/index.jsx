@@ -10,7 +10,6 @@ import { HodDashboard } from '../pages/HodDashboard'
 import { FacultyDashboard } from '../pages/FacultyDashboard'
 import { StudentDashboard } from '../pages/StudentDashboard'
 import { NotFoundPage } from '../pages/NotFoundPage'
-import PlaceholderPage from '../pages/PlaceholderPage'
 import { DepartmentsPage } from '../features/departments/DepartmentsPage'
 import { ExamsPage } from '../features/exams/ExamsPage'
 import { QuestionsPage } from '../features/questions/QuestionsPage'
@@ -25,11 +24,7 @@ import { AuditLogsPage } from '../features/audit/AuditLogsPage'
 import { StudentsPage } from '../features/students/StudentsPage'
 import { MyStudentsPage } from '../features/students/MyStudentsPage'
 import { FacultyPage } from '../features/faculty/FacultyPage'
-
-/** Keeps navigation honest while later phases are still being built. */
-const todo = (title, description, phase) => (
-  <PlaceholderPage title={title} description={description} phase={phase} />
-)
+import { ProfilePage } from '../features/profile/ProfilePage'
 
 export const router = createBrowserRouter([
   {
@@ -58,10 +53,7 @@ export const router = createBrowserRouter([
             element: <DashboardShell />,
             children: [
               { index: true, element: <RoleHomeRedirect /> },
-              {
-                path: 'profile',
-                element: todo('Profile', 'Update your contact details and password.', 'Phase 2'),
-              },
+              { path: 'profile', element: <ProfilePage /> },
               // Every role has an inbox — the backend scopes it to whoever is
               // signed in, and only students are ever fanned out to today.
               { path: 'notifications', element: <NotificationsInboxPage /> },

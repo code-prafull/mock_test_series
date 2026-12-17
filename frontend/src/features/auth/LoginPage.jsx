@@ -52,7 +52,7 @@ export function LoginPage() {
       <div className="mb-8">
         <h1 className="text-2xl font-semibold text-slate-900">Welcome back</h1>
         <p className="mt-1.5 text-sm text-slate-500">
-          Sign in with your institutional email to continue.
+          Sign in with your email to continue.
         </p>
       </div>
 

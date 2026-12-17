@@ -47,7 +47,35 @@ export const resetPasswordSchema = z.object({
     .max(128, 'Password is too long'),
 })
 
-export const changePasswordSchema = z.object({
-  currentPassword: z.string().min(1, 'Current password is required').max(128),
-  newPassword: z.string().min(10, 'Password must be at least 10 characters').max(128),
-})
+/**
+ * POST /auth/change-password
+ *
+ * `newPassword` must differ from the current one: allowing a user to
+ * "change" a password to the value it already has reads as success while
+ * changing nothing, which is worse than an error.
+ */
+export const changePasswordSchema = z
+  .object({
+    currentPassword: z.string().min(1, 'Current password is required').max(128),
+    newPassword: z.string().min(10, 'Password must be at least 10 characters').max(128),
+  })
+  .refine((value) => value.newPassword !== value.currentPassword, {
+    message: 'New password must be different from the current one',
+    path: ['newPassword'],
+  })
+
+/**
+ * PATCH /auth/me — self-service name edit.
+ *
+ * `name` is the only field accepted; `email` and every academic field are
+ * stripped here so the service never sees them. Rejected entirely when
+ * empty so a request that changes nothing is a 400, not a silent no-op
+ * reported as a successful edit.
+ */
+export const updateProfileSchema = z
+  .object({
+    name: z.string().trim().min(2, 'Name is too short').max(120),
+  })
+  .refine((value) => Object.keys(value).length > 0, {
+    message: 'Provide at least one field to update',
+  })
