@@ -14,6 +14,7 @@ import { ROLES } from '../users/roles.js'
 import { Result } from './result.model.js'
 import { gradeAttempt } from './grading.js'
 import { notifyStudents, NOTIFICATION_TYPE } from '../notifications/notification.service.js'
+import PDFDocument from 'pdfkit'
 
 /**
  * Evaluation & result management (PRD 8.12 / 8.13 / 8.14).
@@ -607,6 +608,232 @@ export async function exportResults(auth, examId) {
 
   const filename = `${exam.title.replace(/[^a-z0-9]+/gi, '-').toLowerCase()}-results.csv`
   return { csv: lines.join('\r\n'), filename, stats }
+}
+
+/* ------------------------------------------------------------------ */
+/* Export — PDF (every student of the cohort in one document)          */
+/* ------------------------------------------------------------------ */
+
+/**
+ * Helvetica ships as WinAnsi, so anything outside that table (curly quotes
+ * from a pasted question title, a non-Latin name) would either render as
+ * garbage or abort the document mid-write. Common typographic characters are
+ * folded to their ASCII twin and the rest is dropped.
+ */
+function pdfText(value) {
+  if (value == null) return ''
+  const folded = {
+    '\u2013': '-',
+    '\u2014': '-',
+    '\u2018': "'",
+    '\u2019': "'",
+    '\u201C': '"',
+    '\u201D': '"',
+    '\u2022': '-',
+    '\u2026': '...',
+    '\u00A0': ' ',
+  }
+  return String(value)
+    .replace(/[\u2013\u2014\u2018\u2019\u201C\u201D\u2022\u2026\u00A0]/g, (ch) => folded[ch])
+    .replace(/[^\x20-\x7E\xA0-\xFF]/g, '')
+}
+
+/** Cuts a value so a single-line cell cannot spill into the next column. */
+function fit(value, maxChars) {
+  const text = pdfText(value)
+  return text.length <= maxChars ? text : `${text.slice(0, Math.max(0, maxChars - 3))}...`
+}
+
+const PDF_COLUMNS = [
+  { label: '#', width: 40, align: 'right', max: 4 },
+  { label: 'Roll Number', width: 120, align: 'left', max: 24 },
+  { label: 'Student', width: 280, align: 'left', max: 58 },
+  { label: 'Marks', width: 110, align: 'right', max: 14 },
+  { label: '%', width: 80, align: 'right', max: 8 },
+  { label: 'Result', width: 90, align: 'center', max: 10 },
+]
+
+const PDF_ROW_HEIGHT = 20
+const PDF_MARGIN = 40
+
+/**
+ * Full result sheet as a single PDF — rank, marks, percentage and PASS/FAIL
+ * for every student, plus the cohort summary on the first page. A document is
+ * never paginated by the API: the HOD downloads one file, not a page of rows.
+ */
+export async function exportResultsPdf(auth, examId) {
+  const { items, stats, exam } = await listResults(auth, examId, { limit: 200 })
+
+  const doc = new PDFDocument({
+    size: 'A4',
+    layout: 'landscape',
+    margin: PDF_MARGIN,
+    bufferPages: true,
+    info: {
+      Title: `${exam.title} - Result Sheet`,
+      Author: 'CSE Exam Platform',
+      Subject: 'Examination result sheet',
+    },
+  })
+
+  const chunks = []
+  doc.on('data', (chunk) => chunks.push(chunk))
+  const finished = new Promise((resolve) => doc.on('end', resolve))
+
+  const left = PDF_MARGIN
+  const contentWidth = doc.page.width - PDF_MARGIN * 2
+  const bottom = () => doc.page.height - PDF_MARGIN
+
+  let y = PDF_MARGIN
+
+  function ensureSpace(height) {
+    if (y + height <= bottom()) return
+    doc.addPage()
+    y = PDF_MARGIN
+  }
+
+  /** Draws one table row and advances `y`. */
+  function drawRow(values, { header = false, shade = false, colors = [] } = {}) {
+    ensureSpace(PDF_ROW_HEIGHT)
+
+    let x = left
+    PDF_COLUMNS.forEach((column, index) => {
+      if (header) {
+        doc.rect(x, y, column.width, PDF_ROW_HEIGHT).fill('#eef2ff')
+      } else if (shade) {
+        doc.rect(x, y, column.width, PDF_ROW_HEIGHT).fill('#f8fafc')
+      }
+
+      const text = fit(values[index], column.max)
+      doc
+        .font(header ? 'Helvetica-Bold' : 'Helvetica')
+        .fontSize(header ? 9 : 9.5)
+        .fillColor(header ? '#312e81' : (colors[index] ?? '#334155'))
+        .text(text, x + 6, y + 5, {
+          width: column.width - 12,
+          align: column.align,
+          lineBreak: false,
+        })
+
+      x += column.width
+    })
+
+    y += PDF_ROW_HEIGHT
+  }
+
+  /* ---------------- Masthead ---------------- */
+  doc
+    .font('Helvetica-Bold')
+    .fontSize(17)
+    .fillColor('#0f172a')
+    .text(fit(exam.title, 90), left, y, { width: contentWidth, lineBreak: false })
+  y += 23
+
+  doc
+    .font('Helvetica')
+    .fontSize(10)
+    .fillColor('#475569')
+    .text(
+      `Result Sheet  ·  ${exam.totalMarks} marks  ·  pass mark ${exam.passingMarks}  ·  ${exam.status}`,
+      left,
+      y,
+      { width: contentWidth, lineBreak: false },
+    )
+  y += 15
+
+  doc
+    .fontSize(9)
+    .fillColor('#64748b')
+    .text(
+      `Generated ${new Date().toISOString().replace('T', ' ').slice(0, 19)} UTC  ·  ${stats.students} students appeared`,
+      left,
+      y,
+      { width: contentWidth, lineBreak: false },
+    )
+  y += 20
+
+  /* ---------------- Cohort summary ---------------- */
+  const summary = [
+    ['Appeared', stats.students],
+    ['Passed', stats.passCount],
+    ['Failed', stats.failCount],
+    ['Pass percentage', `${stats.passPercentage}%`],
+    ['Highest', stats.highest ?? '-'],
+    ['Lowest', stats.lowest ?? '-'],
+    ['Average', stats.average ?? '-'],
+  ]
+  const boxWidth = contentWidth / summary.length
+  const boxHeight = 42
+
+  summary.forEach(([label, value], index) => {
+    const x = left + boxWidth * index
+    doc.rect(x, y, boxWidth - 6, boxHeight).fill(index === 2 && stats.failCount > 0 ? '#fff1f2' : '#f8fafc')
+    doc
+      .font('Helvetica')
+      .fontSize(8)
+      .fillColor('#64748b')
+      .text(String(label).toUpperCase(), x + 8, y + 8, { width: boxWidth - 22, lineBreak: false })
+    doc
+      .font('Helvetica-Bold')
+      .fontSize(14)
+      .fillColor(index === 1 ? '#047857' : index === 2 && stats.failCount > 0 ? '#be123c' : '#0f172a')
+      .text(String(value), x + 8, y + 21, { width: boxWidth - 22, lineBreak: false })
+  })
+  y += boxHeight + 16
+
+  /* ---------------- Marks table ---------------- */
+  drawRow(PDF_COLUMNS.map((column) => column.label), { header: true })
+
+  if (items.length === 0) {
+    doc
+      .font('Helvetica-Oblique')
+      .fontSize(10)
+      .fillColor('#64748b')
+      .text('No results to report yet — evaluate the attempts first.', left, y + 8, {
+        width: contentWidth,
+      })
+    y += 28
+  }
+
+  items.forEach((row, index) => {
+    const passed = row.resultStatus === 'PASS'
+    drawRow(
+      [
+        row.rank,
+        row.student?.rollNumber ?? '-',
+        row.student?.name ?? 'Unknown student',
+        `${row.obtainedMarks} / ${row.totalMarks}`,
+        `${row.percentage}`,
+        passed ? 'PASS' : 'FAIL',
+      ],
+      {
+        shade: index % 2 === 1,
+        colors: [null, null, null, null, null, passed ? '#047857' : '#be123c'],
+      },
+    )
+  })
+
+  /* ---------------- Page numbers ---------------- */
+  const range = doc.bufferedPageRange()
+  for (let pageIndex = range.start; pageIndex < range.start + range.count; pageIndex += 1) {
+    doc.switchToPage(pageIndex)
+    doc
+      .font('Helvetica')
+      .fontSize(8)
+      .fillColor('#94a3b8')
+      .text(
+        `Page ${pageIndex - range.start + 1} of ${range.count}  ·  CSE Exam Platform`,
+        left,
+        doc.page.height - PDF_MARGIN + 6,
+        { width: contentWidth, align: 'center', lineBreak: false },
+      )
+  }
+
+  doc.end()
+  await finished
+
+  const filename = `${exam.title.replace(/[^a-z0-9]+/gi, '-').toLowerCase()}-results.pdf`
+  return { pdf: Buffer.concat(chunks), filename, stats }
 }
 
 /* ------------------------------------------------------------------ */

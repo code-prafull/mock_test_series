@@ -36,9 +36,9 @@ function resultsPath(role, examId) {
   return examId ? `${base}/${examId}` : base
 }
 
-/** Saves a CSV blob the browser handed us (PRD 8.14). */
-function downloadCsv(blob, title) {
-  const filename = `${title.replace(/[^a-z0-9]+/gi, '-').toLowerCase()}-results.csv`
+/** Saves a result document (CSV or PDF) the browser handed us (PRD 8.14). */
+function downloadResult(blob, title, extension) {
+  const filename = `${title.replace(/[^a-z0-9]+/gi, '-').toLowerCase()}-results.${extension}`
   const url = URL.createObjectURL(blob)
   const link = document.createElement('a')
   link.href = url
@@ -204,10 +204,26 @@ export function ExamResultsPage() {
     setFlash(null)
     try {
       const blob = await resultsApi.exportCsv(examId)
-      downloadCsv(blob, exam?.title ?? 'examination')
+      downloadResult(blob, exam?.title ?? 'examination', 'csv')
       setFlash('Result sheet downloaded')
     } catch (caught) {
       setFailure(describeApiError(caught, 'The result sheet could not be downloaded.'))
+    } finally {
+      setBusy(null)
+    }
+  }
+
+  /** One PDF for the whole cohort: summary, marks and PASS/FAIL per student. */
+  async function exportPdf() {
+    setBusy('exportPdf')
+    setFailure(null)
+    setFlash(null)
+    try {
+      const blob = await resultsApi.exportPdf(examId)
+      downloadResult(blob, exam?.title ?? 'examination', 'pdf')
+      setFlash('Result PDF downloaded')
+    } catch (caught) {
+      setFailure(describeApiError(caught, 'The result PDF could not be generated.'))
     } finally {
       setBusy(null)
     }
@@ -276,6 +292,15 @@ export function ExamResultsPage() {
               onClick={exportCsv}
             >
               Export CSV
+            </Button>
+            <Button
+              size="sm"
+              variant="secondary"
+              loading={busy === 'exportPdf'}
+              disabled={Boolean(busy) || total === 0}
+              onClick={exportPdf}
+            >
+              Download PDF
             </Button>
             <Button
               size="sm"

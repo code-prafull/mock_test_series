@@ -45,6 +45,15 @@ export const exportCsv = asyncHandler(async (req, res) => {
   return res.status(200).send(csv)
 })
 
+/** GET /exams/:examId/results/export/pdf — every student's marks + PASS/FAIL. */
+export const exportResultsPdf = asyncHandler(async (req, res) => {
+  const { pdf, filename, stats } = await service.exportResultsPdf(req.auth, req.params.examId)
+  res.setHeader('Content-Type', 'application/pdf')
+  res.setHeader('Content-Disposition', `attachment; filename="${filename}"`)
+  res.setHeader('X-Result-Stats', JSON.stringify(stats))
+  return res.status(200).send(pdf)
+})
+
 /* ---------------- Student: own results (PRD 8.13) ---------------- */
 
 /** GET /results/mine */
@@ -66,6 +75,7 @@ export default {
   publish,
   hold,
   exportCsv,
+  exportResultsPdf,
   mine,
   getMine,
 }

@@ -20,6 +20,7 @@ router.use(authenticate)
 router.get('/', authorize(ROLES.HOD, ROLES.FACULTY), validate(listResultsSchema, 'query'), controller.list)
 router.get('/analysis', authorize(ROLES.HOD, ROLES.FACULTY), controller.analysis)
 router.get('/export', authorize(ROLES.HOD, ROLES.FACULTY), controller.exportCsv)
+router.get('/export/pdf', authorize(ROLES.HOD, ROLES.FACULTY), controller.exportResultsPdf)
 
 router.post('/evaluate', authorize(ROLES.HOD, ROLES.FACULTY), validate(evaluateSchema), controller.evaluate)
 router.post('/publish', authorize(ROLES.HOD), controller.publish)

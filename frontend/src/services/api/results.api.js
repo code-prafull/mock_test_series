@@ -24,6 +24,13 @@ export const resultsApi = {
   exportCsv: (examId) =>
     http.get(`/exams/${examId}/results/export`, undefined, { responseType: 'blob' }),
 
+  /**
+   * The same sheet as a single PDF: cohort summary plus every student's
+   * marks and PASS/FAIL, for printing or circulating after the paper.
+   */
+  exportPdf: (examId) =>
+    http.get(`/exams/${examId}/results/export/pdf`, undefined, { responseType: 'blob' }),
+
   /* ---------------- Student (own results only) ---------------- */
 
   /** Returns `{ items, total, page, limit }` — published results only. */
