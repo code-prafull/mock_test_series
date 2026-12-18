@@ -4,12 +4,6 @@
   "buildCommand": "npm run build",
   "outputDirectory": "dist",
   "rewrites": [
-    /*
-     * API traffic is proxied to the Render backend so the browser stays
-     * same-origin: auth cookies are SameSite=Strict, which a vercel.app →
-     * onrender.com call would never carry, and every session would die with
-     * the 15-minute access token. Must precede the SPA catch-all.
-     */
     {
       "source": "/api/(.*)",
       "destination": "https://mock-test-series-api.onrender.com/api/$1"
