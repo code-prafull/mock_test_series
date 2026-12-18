@@ -105,11 +105,16 @@ function ExamPicker({ onPick }) {
 
           {exams.length > 0 && (
             <ul className="divide-y divide-slate-100">
-              {exams.map((exam) => (
-                <li key={exam.id}>
+              {exams.map((exam) => {
+                // The examination index returns Mongo's `_id`; a few payloads
+                // use the serialised `id`. Picking a row must work with both,
+                // otherwise the detail route never receives an exam id.
+                const id = exam._id ?? exam.id
+                return (
+                <li key={id}>
                   <button
                     type="button"
-                    onClick={() => onPick(exam.id)}
+                    onClick={() => id && onPick(id)}
                     className="flex w-full items-center justify-between gap-3 py-3 text-left transition-colors hover:bg-slate-50"
                   >
                     <span className="min-w-0">
@@ -123,7 +128,8 @@ function ExamPicker({ onPick }) {
                     <Badge tone={STATUS_TONE[exam.status] ?? 'slate'}>{exam.status}</Badge>
                   </button>
                 </li>
-              ))}
+                )
+              })}
             </ul>
           )}
         </CardBody>
