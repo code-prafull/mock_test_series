@@ -67,9 +67,23 @@ function assertJsonResponse(response) {
 api.interceptors.response.use(assertJsonResponse, async (error) => {
     const original = error.config
     const status = error?.response?.status
-    const isAuthRoute = original?.url?.includes('/auth/')
+    /*
+     * Only the calls that must never trigger a refresh: a 401 from /auth/login
+     * is a wrong password, not an expired session. `/auth/me` is deliberately
+     * absent — it is the bootstrap call, so treating it as an auth route dumped
+     * a still-valid session (refresh cookie lives for days) onto the login
+     * screen the moment the 15-minute access token expired.
+     */
+    const skipRefresh = [
+      '/auth/login',
+      '/auth/register',
+      '/auth/refresh',
+      '/auth/logout',
+      '/auth/forgot-password',
+      '/auth/reset-password',
+    ].some((path) => original?.url?.includes(path))
 
-    if (status === 401 && !original._retried && !isAuthRoute) {
+    if (status === 401 && !original._retried && !skipRefresh) {
       original._retried = true
 
       if (isRefreshing) {
