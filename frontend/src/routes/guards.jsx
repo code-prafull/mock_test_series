@@ -17,7 +17,10 @@ export function RequireAuth({ roles }) {
 
   if (!initialized || status === 'loading') return <FullPageLoader />
 
-  if (status !== 'authenticated' || !user) {
+  // `role` is what every redirect below keys off: a payload without one (a
+  // misrouted response that slipped through as a 200) must not count as a
+  // session, or the router bounces between the same two routes forever.
+  if (status !== 'authenticated' || !user?.role) {
     return <Navigate to="/login" replace state={{ from: location.pathname + location.search }} />
   }
 
@@ -37,7 +40,7 @@ export function RedirectIfAuthenticated() {
 
   if (!initialized || status === 'loading') return <FullPageLoader />
 
-  if (status === 'authenticated' && user) {
+  if (status === 'authenticated' && user?.role) {
     return <Navigate to={homePathFor(user.role)} replace />
   }
 

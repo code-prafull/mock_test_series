@@ -39,9 +39,32 @@ function flushQueue(error, token = null) {
   waitQueue = []
 }
 
-api.interceptors.response.use(
-  (response) => response,
-  async (error) => {
+/**
+ * A 200 that is not JSON is almost always the SPA shell: a missing backend,
+ * a wrong VITE_API_BASE_URL, or a proxy that answers /api/v1/* with
+ * index.html. Unwrapping that as if it were the API makes the session look
+ * signed-in with an HTML string for a user, so it is rejected up front.
+ * Blob downloads (CSV export) are exempt — they are not JSON by design.
+ */
+function assertJsonResponse(response) {
+  if (response.config?.responseType === 'blob' || response.config?.responseType === 'arraybuffer') {
+    return response
+  }
+
+  const contentType = String(response.headers?.['content-type'] ?? '')
+  if (contentType.includes('application/json')) return response
+
+  return Promise.reject(
+    new ApiError({
+      message:
+        'The API did not answer with JSON. The backend may be offline or the API URL is misconfigured.',
+      status: response.status ?? 0,
+      code: 'BAD_RESPONSE',
+    }),
+  )
+}
+
+api.interceptors.response.use(assertJsonResponse, async (error) => {
     const original = error.config
     const status = error?.response?.status
     const isAuthRoute = original?.url?.includes('/auth/')
