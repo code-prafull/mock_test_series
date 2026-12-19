@@ -345,7 +345,7 @@ export function ExamsPage() {
         exam={editing}
         role={role}
         onClose={() => setFormOpen(false)}
-        onSaved={(saved) => {
+        onSaved={(saved, report) => {
           setFormOpen(false)
           refetch()
 
@@ -354,10 +354,22 @@ export function ExamsPage() {
             return
           }
 
+          // Creation and the question import are reported separately: a file
+          // that failed must not look like a success.
+          if (report?.error) {
+            toast.error(`Examination created — but ${report.error}`)
+          } else if (report?.created) {
+            const skipped = report.failed ? ` · ${report.failed} skipped` : ''
+            toast.success(
+              `Examination created — ${report.created} question${report.created === 1 ? '' : 's'} added${skipped}`,
+            )
+          } else {
+            toast.success('Draft created — now add the questions')
+          }
+
           // A draft without a paper cannot be sat, so creation lands the user
           // on the builder instead of leaving them to find it again.
           const id = saved?._id ?? saved?.id
-          toast.success('Draft created — now add the questions')
           if (id) navigate(`/${role.toLowerCase()}/exams/${id}/paper`)
         }}
       />

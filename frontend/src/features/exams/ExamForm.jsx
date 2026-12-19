@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
 import { useForm, useFieldArray, useWatch } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
@@ -7,9 +7,17 @@ import { Button, Input, Modal } from '../../components/ui'
 import { departmentsApi } from '../../services/api/departments.api'
 import { facultyApi } from '../../services/api/faculty.api'
 import { examsApi } from '../../services/api/exams.api'
+import { questionsApi } from '../../services/api/questions.api'
+import { papersApi } from '../../services/api/papers.api'
 import { describeApiError } from '../../services/apiError'
 import { useApi } from '../../hooks/useApi'
 import { ROLES } from '../../constants'
+import { questionSchema, OPTION_IDS } from '../questions/questionSchemas'
+import {
+  REQUIRED_FIELDS,
+  FORMAT_EXAMPLE,
+  downloadQuestionFormat,
+} from '../questions/questionFormat'
 
 /** Accounts are serialised through `toPublic()`, which exposes `id` rather
  *  than Mongo's `_id`. Read both so a checkbox value is never `undefined` —
@@ -128,6 +136,54 @@ function FieldError({ message }) {
 }
 
 /**
+ * Reads a question file the same way the bank importer does — a bare array or
+ * the `{ questions: [...] }` wrapper — and checks every row against the same
+ * schema the server uses, so a mistake is reported here instead of after the
+ * examination has already been created.
+ *
+ * Returns `{ rows }` when the whole file is usable, `{ errors }` otherwise.
+ */
+async function parseQuestionFile(file) {
+  let parsed
+  try {
+    parsed = JSON.parse(await file.text())
+  } catch {
+    return { errors: ['That file is not valid JSON.'] }
+  }
+
+  const list = Array.isArray(parsed) ? parsed : parsed?.questions
+  if (!Array.isArray(list)) {
+    return { errors: ['Expected an array of questions, or { "questions": [...] }.'] }
+  }
+  if (list.length === 0) return { errors: ['The file has no questions in it.'] }
+
+  const errors = []
+  const rows = []
+
+  list.forEach((item, index) => {
+    const result = questionSchema.safeParse(item)
+    if (!result.success) {
+      const first = result.error.issues[0]
+      errors.push(
+        `Row ${index + 1}: ${first ? `${first.path.join('.')} — ${first.message}` : 'invalid question'}`,
+      )
+      return
+    }
+
+    // zod checks each option id is A–D but not that the four are distinct.
+    const ids = result.data.options.map((option) => option.id)
+    if (new Set(ids).size !== 4 || OPTION_IDS.some((id) => !ids.includes(id))) {
+      errors.push(`Row ${index + 1}: options must be A, B, C and D, each exactly once`)
+      return
+    }
+
+    rows.push(result.data)
+  })
+
+  return errors.length ? { errors } : { rows }
+}
+
+/**
  * Create/edit dialog shared by the HOD and faculty screens.
  * `exam` is null when creating.
  */
@@ -137,6 +193,11 @@ export function ExamForm({ open, exam, role, onClose, onSaved }) {
 
   const [saving, setSaving] = useState(false)
   const [serverError, setServerError] = useState(null)
+
+  /** Questions picked up from a JSON file, ready to import with the exam. */
+  const [questionRows, setQuestionRows] = useState([])
+  const [questionErrors, setQuestionErrors] = useState([])
+  const questionFileRef = useRef(null)
 
   const { data: departments } = useApi(() => departmentsApi.list(), { immediate: open })
   const { data: faculty } = useApi(() => facultyApi.list({ limit: 100 }), {
@@ -161,6 +222,13 @@ export function ExamForm({ open, exam, role, onClose, onSaved }) {
     if (open) reset(defaultsFor(exam))
   }, [open, exam, reset])
 
+  /** Closing drops any file the user had staged for import. */
+  function close() {
+    setQuestionRows([])
+    setQuestionErrors([])
+    onClose?.()
+  }
+
   const semesters = useMemo(() => {
     const list = [...new Set(departments?.flatMap((d) => d.semesters ?? []) ?? [])]
     return list.length ? list : FALLBACK_SEMESTERS
@@ -173,6 +241,21 @@ export function ExamForm({ open, exam, role, onClose, onSaved }) {
 
   const negativeOn = useWatch({ control, name: 'negativeMarkingEnabled' })
   const chosenFaculty = useWatch({ control, name: 'facultyIds' }) ?? []
+
+  async function handleQuestionFile(event) {
+    const file = event.target.files?.[0]
+    event.target.value = ''
+    if (!file) return
+
+    const outcome = await parseQuestionFile(file)
+    if (outcome.errors) {
+      setQuestionErrors(outcome.errors)
+      setQuestionRows([])
+    } else {
+      setQuestionRows(outcome.rows)
+      setQuestionErrors([])
+    }
+  }
 
   async function onSubmit(values) {
     setSaving(true)
@@ -187,10 +270,31 @@ export function ExamForm({ open, exam, role, onClose, onSaved }) {
         negativeMarks: values.negativeMarkingEnabled ? values.negativeMarks ?? 0 : 0,
         facultyIds: isHod ? values.facultyIds ?? [] : undefined,
       }
+
       // The created examination is handed back so the caller can send the
       // user straight to its paper — creating a draft is only half the job.
       const saved = await (isEditing ? examsApi.update(exam._id, payload) : examsApi.create(payload))
-      onSaved?.(saved)
+
+      // Questions imported here are attached to the new paper in the same
+      // step, so an examination can be built in one pass. A failure here
+      // must not undo the examination that already exists — it is reported
+      // through `report` instead.
+      let report = null
+      if (!isEditing && questionRows.length && saved) {
+        try {
+          report = await questionsApi.import(questionRows)
+          const ids = report.ids ?? []
+          if (ids.length) await papersApi.attach(saved._id ?? saved.id, ids)
+        } catch (caught) {
+          report = {
+            created: 0,
+            failed: questionRows.length,
+            error: describeApiError(caught, 'the questions could not be added'),
+          }
+        }
+      }
+
+      onSaved?.(saved, report)
     } catch (caught) {
       setServerError(describeApiError(caught, 'Could not save the examination'))
     } finally {
@@ -201,7 +305,7 @@ export function ExamForm({ open, exam, role, onClose, onSaved }) {
   return (
     <Modal
       open={open}
-      onClose={onClose}
+      onClose={close}
       size="lg"
       title={isEditing ? `Edit ${exam.title}` : 'New examination'}
       subtitle={
@@ -211,7 +315,7 @@ export function ExamForm({ open, exam, role, onClose, onSaved }) {
       }
       footer={
         <>
-          <Button variant="secondary" onClick={onClose}>
+          <Button variant="secondary" onClick={close}>
             Cancel
           </Button>
           <Button onClick={handleSubmit(onSubmit)} loading={saving}>
@@ -415,6 +519,94 @@ export function ExamForm({ open, exam, role, onClose, onSaved }) {
           />
           {errors.instructions && <FieldError message={errors.instructions.message} />}
         </div>
+
+        {/* ---------------- Questions (optional, at creation) ---------------- */}
+        {!isEditing && (
+          <div className="rounded-lg border border-slate-200 p-3">
+            <div className="flex flex-wrap items-start justify-between gap-3">
+              <div className="min-w-0">
+                <p className="text-sm font-medium text-slate-700">Questions</p>
+                <p className="mt-0.5 text-xs text-slate-500">
+                  Optional — import a JSON file and every question lands on this paper
+                  automatically. You can also add them later from the paper builder.
+                </p>
+              </div>
+              <div className="flex shrink-0 flex-wrap gap-2">
+                <Button variant="secondary" size="sm" onClick={() => questionFileRef.current?.click()}>
+                  Import JSON
+                </Button>
+                <Button variant="ghost" size="sm" onClick={downloadQuestionFormat}>
+                  Format sample
+                </Button>
+                {questionRows.length > 0 && (
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => {
+                      setQuestionRows([])
+                      setQuestionErrors([])
+                    }}
+                  >
+                    Clear
+                  </Button>
+                )}
+              </div>
+              <input
+                ref={questionFileRef}
+                type="file"
+                accept="application/json,.json"
+                tabIndex={-1}
+                aria-hidden="true"
+                className="sr-only"
+                onChange={handleQuestionFile}
+              />
+            </div>
+
+            {questionErrors.length > 0 && (
+              <div role="alert" className="mt-3 rounded-lg bg-rose-50 px-3 py-2 text-xs text-rose-700">
+                <p className="font-medium">Fix these in the file, then import again:</p>
+                <ul className="mt-1 list-inside list-disc space-y-0.5">
+                  {questionErrors.slice(0, 5).map((message) => (
+                    <li key={message}>{message}</li>
+                  ))}
+                  {questionErrors.length > 5 && <li>…and {questionErrors.length - 5} more</li>}
+                </ul>
+              </div>
+            )}
+
+            {questionRows.length > 0 && (
+              <div className="mt-3 rounded-lg bg-emerald-50 px-3 py-2 text-xs text-emerald-700">
+                {questionRows.length} question{questionRows.length === 1 ? '' : 's'} ready ·{' '}
+                {questionRows.reduce((sum, row) => sum + row.marks, 0)} marks total
+                <ul className="mt-1.5 space-y-0.5 text-slate-600">
+                  {questionRows.slice(0, 3).map((row, index) => (
+                    <li key={`${row.questionText}-${index}`} className="truncate">
+                      {index + 1}. {row.questionText}
+                    </li>
+                  ))}
+                  {questionRows.length > 3 && <li>…and {questionRows.length - 3} more</li>}
+                </ul>
+              </div>
+            )}
+
+            <details className="mt-3 text-xs text-slate-600">
+              <summary className="cursor-pointer font-medium">Format of the JSON file</summary>
+              <div className="mt-2 grid gap-3 md:grid-cols-2">
+                <ul className="space-y-1">
+                  {REQUIRED_FIELDS.map((field) => (
+                    <li key={field} className="flex gap-1.5">
+                      <span className="text-indigo-500">•</span>
+                      <code className="font-mono">{field}</code>
+                    </li>
+                  ))}
+                </ul>
+                <pre className="overflow-x-auto rounded-lg bg-slate-900 p-2.5 text-[11px] leading-relaxed text-slate-100">
+                  {FORMAT_EXAMPLE}
+                </pre>
+              </div>
+            </details>
+          </div>
+        )}
 
         {serverError && (
           <p role="alert" className="rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-700">
