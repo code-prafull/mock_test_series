@@ -1,6 +1,7 @@
 import { completeExpiredExams } from '../modules/exams/exam.service.js'
 import { finaliseExpiredAttempts } from '../modules/attempts/attempt.service.js'
 import { sendUpcomingReminders } from '../modules/notifications/notification.service.js'
+import { pruneAuditLogs, AUDIT_RETENTION_DAYS } from '../modules/audit/audit.service.js'
 
 /**
  * Scheduled reconciliation (PRD 9.5 "background reconciliation").
@@ -36,6 +37,7 @@ export const SWEEP_INTERVAL_MS = 30_000
 export const EXAM_SWEEP = 'examLifecycle'
 export const ATTEMPT_SWEEP = 'attemptExpiry'
 export const REMINDER_SWEEP = 'upcomingReminders'
+export const AUDIT_SWEEP = 'auditRetention'
 
 /**
  * Registers the sweeps on a runner. Kept separate from the runner itself so
@@ -85,6 +87,22 @@ export function registerSweeps(jobs) {
       return { due, reminded }
     },
     { repeatEveryMs: SWEEP_INTERVAL_MS, maxAttempts: 3, backoffMs: 2_000 },
+  )
+
+  // The audit trail keeps a week, not a year: an entry nobody will read again
+  // is storage, and a growing log buries the one an investigator wants. Hourly
+  // is more than enough — the window only moves once a day, and a quiet pass
+  // deletes nothing.
+  jobs.register(
+    AUDIT_SWEEP,
+    async (_payload, { log }) => {
+      const { cutoff, removed } = await pruneAuditLogs()
+      if (removed > 0) {
+        log.info({ removed, cutoff, retentionDays: AUDIT_RETENTION_DAYS }, 'Pruned audit entries past the retention window')
+      }
+      return { removed, cutoff }
+    },
+    { repeatEveryMs: 60 * 60 * 1000, maxAttempts: 3, backoffMs: 2_000 },
   )
 
   return jobs

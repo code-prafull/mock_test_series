@@ -20,6 +20,7 @@ import attemptRoutes from './modules/attempts/attempt.routes.js'
 import resultRoutes from './modules/results/result.routes.js'
 import notificationRoutes from './modules/notifications/notification.routes.js'
 import auditRoutes from './modules/audit/audit.routes.js'
+import dashboardRoutes from './modules/dashboard/dashboard.routes.js'
 import { isDatabaseReady } from './config/db.js'
 
 export function createApp() {
@@ -92,6 +93,8 @@ export function createApp() {
   app.use('/api/v1/notifications', notificationRoutes)
   // PRD 8.16 — the activity trail. HOD only, enforced in the router.
   app.use('/api/v1/audit', auditRoutes)
+
+  app.use('/api/v1/dashboard', dashboardRoutes)
 
   /* ---------------- Errors ---------------- */
   app.use(notFoundHandler)

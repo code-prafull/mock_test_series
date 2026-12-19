@@ -27,6 +27,9 @@ const auditLogSchema = new Schema(
 auditLogSchema.index({ action: 1, createdAt: -1 })
 auditLogSchema.index({ actorId: 1, createdAt: -1 })
 auditLogSchema.index({ targetType: 1, targetId: 1, createdAt: -1 })
+// Retention prune: "everything older than the window" needs this to stay a
+// range delete rather than a collection scan.
+auditLogSchema.index({ createdAt: 1 })
 
 export const AuditLog = model('AuditLog', auditLogSchema)
 export default AuditLog

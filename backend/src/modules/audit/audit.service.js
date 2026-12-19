@@ -37,6 +37,25 @@ export default recordAudit
 
 /* ------------------------------------------------------------------ reads */
 
+/** How much history the log keeps — older entries are housekeeping, not data. */
+export const AUDIT_RETENTION_DAYS = 7
+
+/**
+ * Drops everything older than the retention window (PRD 8.16 housekeeping).
+ *
+ * The log is a trail of *recent* activity, not an archive: a year of logins
+ * buries the entry an investigator is looking for and grows without bound.
+ * Idempotent — a second pass over the same window finds nothing to remove.
+ */
+export async function pruneAuditLogs({
+  olderThanDays = AUDIT_RETENTION_DAYS,
+  now = new Date(),
+} = {}) {
+  const cutoff = new Date(now.getTime() - olderThanDays * 24 * 60 * 60 * 1000)
+  const result = await AuditLog.deleteMany({ createdAt: { $lt: cutoff } })
+  return { cutoff: cutoff.toISOString(), removed: result.deletedCount }
+}
+
 /**
  * The activity trail, newest first (PRD 8.16).
  *
