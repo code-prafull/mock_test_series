@@ -75,16 +75,20 @@ export async function list({
   from = null,
   to = null,
   q = null,
+  now = new Date(),
 } = {}) {
   const filter = {}
   if (action) filter.action = action
   if (targetType) filter.targetType = targetType
 
-  if (from || to) {
-    filter.createdAt = {}
-    if (from) filter.createdAt.$gte = new Date(from)
-    if (to) filter.createdAt.$lte = new Date(to)
-  }
+  // The reader only ever sees AUDIT_RETENTION_DAYS of history. The window is
+  // applied here as well as by the sweep, so the page can never show a row
+  // the next prune is about to delete — and a caller asking for older data
+  // gets the same answer the retention policy gives: it is not kept.
+  const cutoff = new Date(now.getTime() - AUDIT_RETENTION_DAYS * 24 * 60 * 60 * 1000)
+  const requestedFrom = from ? new Date(from) : null
+  filter.createdAt = { $gte: requestedFrom && requestedFrom > cutoff ? requestedFrom : cutoff }
+  if (to) filter.createdAt.$lte = new Date(to)
 
   if (q) {
     const pattern = new RegExp(escapeRegex(q), 'i')

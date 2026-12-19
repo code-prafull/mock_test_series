@@ -179,7 +179,7 @@ export function HodDashboard() {
               />
             )}
             <p className="mt-3 text-xs text-slate-400">
-              The log keeps the last 7 days.
+              Latest eight entries — the full trail lives in Audit logs.
             </p>
           </CardBody>
         </Card>

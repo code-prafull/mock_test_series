@@ -113,12 +113,16 @@ export function AuditLogsPage() {
 
   return (
     <div className="space-y-6">
-      <div>
-        <h1 className="text-xl font-semibold text-slate-900">Audit logs</h1>
-        <p className="mt-1 text-sm text-slate-500">
-          Every important action recorded by the system — logins, examination
-          lifecycle changes, submissions and result releases.
-        </p>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h1 className="text-xl font-semibold text-slate-900">Audit logs</h1>
+          <p className="mt-1 text-sm text-slate-500">
+            Every important action recorded by the system — logins, examination
+            lifecycle changes, submissions and result releases.
+          </p>
+        </div>
+        {/* Retention is a property of this log, not of the dashboard. */}
+        <Badge tone="slate">Last 7 days only</Badge>
       </div>
 
       {/* ---------------- Filters ---------------- */}
