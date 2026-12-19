@@ -17,6 +17,11 @@ import {
 import { describeApiError } from '../../services/apiError'
 import { QuestionForm } from './QuestionForm'
 import { OPTION_IDS } from './questionSchemas'
+import {
+  REQUIRED_FIELDS,
+  FORMAT_EXAMPLE,
+  downloadQuestionFormat,
+} from './questionFormat'
 
 const DIFFICULTY_TONE = { EASY: 'emerald', MEDIUM: 'amber', HARD: 'rose' }
 const SELECT =
@@ -148,9 +153,17 @@ export function QuestionsPage() {
     try {
       const report = await questionsApi.import(rows)
       if (report.failed.length) {
-        toast.warning(
-          `${report.created} imported · ${report.failed.length} skipped (row ${report.failed[0].index}: ${report.failed[0].message})`,
-        )
+        // The server reports every bad row; show the first few verbatim so
+        // the file can be fixed in one pass instead of one 400 at a time.
+        const shown = report.failed
+          .slice(0, 3)
+          .map((f) => {
+            const detail = f.details?.[0]
+            return `row ${f.index + 1}: ${detail ? `${detail.field} — ${detail.message}` : f.message}`
+          })
+          .join(' · ')
+        const more = report.failed.length > 3 ? ` (+${report.failed.length - 3} more)` : ''
+        toast.warning(`${report.created} imported · ${report.failed.length} skipped — ${shown}${more}`)
       } else {
         toast.success(`${report.created} question${report.created === 1 ? '' : 's'} imported`)
       }
@@ -168,6 +181,9 @@ export function QuestionsPage() {
           <p className="mt-1 text-sm text-slate-500">{copy.subtitle}</p>
         </div>
         <div className="flex gap-2">
+          <Button variant="secondary" onClick={downloadQuestionFormat}>
+            Format sample
+          </Button>
           <Button variant="secondary" onClick={() => importRef.current?.click()}>
             Import JSON
           </Button>
@@ -185,6 +201,38 @@ export function QuestionsPage() {
           />
         </div>
       </div>
+
+      {/* ---------------- Import format ---------------- */}
+      <details className="rounded-lg border border-slate-200 bg-slate-50 px-4 py-3 text-sm">
+        <summary className="cursor-pointer font-medium text-slate-700">
+          JSON import format — what a question file must contain
+        </summary>
+        <div className="mt-3 grid gap-4 md:grid-cols-2">
+          <div>
+            <p className="mb-1.5 font-medium text-slate-700">Required in every row</p>
+            <ul className="space-y-1 text-slate-600">
+              {REQUIRED_FIELDS.map((field) => (
+                <li key={field} className="flex gap-2">
+                  <span className="text-indigo-500">•</span>
+                  <code className="font-mono text-xs">{field}</code>
+                </li>
+              ))}
+            </ul>
+            <p className="mt-3 text-xs text-slate-500">
+              Optional: <code className="font-mono">negativeMarks</code>,{' '}
+              <code className="font-mono">difficulty</code> (EASY/MEDIUM/HARD),{' '}
+              <code className="font-mono">explanation</code>. Wrap the rows in{' '}
+              <code className="font-mono">{"{ \"questions\": [...] }"}</code> or send a bare array.
+            </p>
+            <Button size="sm" variant="secondary" className="mt-3" onClick={downloadQuestionFormat}>
+              Download format sample
+            </Button>
+          </div>
+          <pre className="overflow-x-auto rounded-lg bg-slate-900 p-3 text-xs leading-relaxed text-slate-100">
+            {FORMAT_EXAMPLE}
+          </pre>
+        </div>
+      </details>
 
       {/* ---------------- Filters ---------------- */}
       <Card>

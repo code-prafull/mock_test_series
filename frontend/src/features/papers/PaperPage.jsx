@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useRef, useState } from 'react'
 import { useLocation, useNavigate, useParams } from 'react-router-dom'
 
 import { examsApi } from '../../services/api/exams.api'
@@ -7,6 +7,11 @@ import { papersApi } from '../../services/api/papers.api'
 import { useApi } from '../../hooks/useApi'
 import { useToast } from '../../hooks/useToast'
 import { useDocumentTitle } from '../../hooks/useDocumentTitle'
+import {
+  REQUIRED_FIELDS,
+  FORMAT_EXAMPLE,
+  downloadQuestionFormat,
+} from '../questions/questionFormat'
 import {
   Badge,
   Button,
@@ -50,6 +55,7 @@ export function PaperPage() {
   const [bankFilters, setBankFilters] = useState({ q: '', subject: '', page: 1 })
   const [query, setQuery] = useState('')
   const [busy, setBusy] = useState(false)
+  const importRef = useRef(null)
 
   const { data: exam, loading: examLoading, error: examError, refetch: refetchExam } = useApi(() =>
     examsApi.get(examId),
@@ -115,6 +121,54 @@ export function PaperPage() {
     run('Adding questions', () => papersApi.attach(examId, [...selected])).then(() => {
       toast.success(`${count} question${count === 1 ? '' : 's'} added to the paper`)
     })
+  }
+
+  /**
+   * Import a JSON file into the bank and put every new question straight on
+   * this paper — one file instead of import → search → tick → add.
+   */
+  async function handleImportFile(event) {
+    const file = event.target.files?.[0]
+    event.target.value = ''
+    if (!file) return
+
+    let rows
+    try {
+      const parsed = JSON.parse(await file.text())
+      rows = Array.isArray(parsed) ? parsed : parsed.questions
+      if (!Array.isArray(rows)) throw new Error('not an array')
+    } catch {
+      toast.error('That file is not a JSON array of questions.')
+      return
+    }
+
+    setBusy(true)
+    try {
+      const report = await questionsApi.import(rows)
+      const ids = report.ids ?? []
+
+      if (ids.length) await papersApi.attach(examId, ids)
+      await Promise.all([refetchPaper(), refetchBank()])
+
+      if (report.failed.length) {
+        const first = report.failed[0]
+        const detail = first.details?.[0]
+        toast.warning(
+          `${report.created} imported${ids.length ? ' and added to the paper' : ''} · ` +
+            `${report.failed.length} skipped — row ${first.index + 1}: ` +
+            (detail ? `${detail.field} — ${detail.message}` : first.message),
+        )
+      } else {
+        toast.success(
+          `${report.created} question${report.created === 1 ? '' : 's'} added to the paper`,
+        )
+      }
+    } catch (caught) {
+      toast.error(describeApiError(caught, 'The import failed'))
+      await refetchPaper()
+    } finally {
+      setBusy(false)
+    }
   }
 
   function detach(row) {
@@ -235,7 +289,7 @@ export function PaperPage() {
           <EmptyState
             icon="📄"
             title="No questions on this paper yet"
-            description="Pick questions from the bank below. An examination cannot be published with an empty paper."
+            description="Pick questions from the bank below, or import a JSON file — an examination cannot be published with an empty paper."
           />
         )}
 
@@ -336,11 +390,50 @@ export function PaperPage() {
       {editable && (
         <div>
           <div className="mb-3 flex flex-wrap items-center justify-between gap-3">
-            <h2 className="text-sm font-semibold text-slate-800">Add from the question bank</h2>
-            <Button disabled={selected.size === 0 || busy} onClick={addSelected}>
-              Add {selected.size > 0 ? `${selected.size} ` : ''}to paper
-            </Button>
+            <h2 className="text-sm font-semibold text-slate-800">Add questions</h2>
+            <div className="flex flex-wrap gap-2">
+              <Button variant="secondary" size="sm" disabled={busy} onClick={() => importRef.current?.click()}>
+                Import JSON
+              </Button>
+              <Button variant="secondary" size="sm" onClick={downloadQuestionFormat}>
+                Format sample
+              </Button>
+              <Button disabled={selected.size === 0 || busy} onClick={addSelected}>
+                Add {selected.size > 0 ? `${selected.size} ` : ''}to paper
+              </Button>
+              <input
+                ref={importRef}
+                type="file"
+                accept="application/json,.json"
+                tabIndex={-1}
+                aria-hidden="true"
+                className="sr-only"
+                onChange={handleImportFile}
+              />
+            </div>
           </div>
+
+          <details className="mb-3 rounded-lg border border-slate-200 bg-slate-50 px-4 py-3 text-sm">
+            <summary className="cursor-pointer font-medium text-slate-700">
+              Importing a JSON file — required fields per row
+            </summary>
+            <div className="mt-3 grid gap-4 md:grid-cols-2">
+              <ul className="space-y-1 text-slate-600">
+                {REQUIRED_FIELDS.map((field) => (
+                  <li key={field} className="flex gap-2">
+                    <span className="text-indigo-500">•</span>
+                    <code className="font-mono text-xs">{field}</code>
+                  </li>
+                ))}
+              </ul>
+              <pre className="overflow-x-auto rounded-lg bg-slate-900 p-3 text-xs leading-relaxed text-slate-100">
+                {FORMAT_EXAMPLE}
+              </pre>
+            </div>
+            <p className="mt-2 text-xs text-slate-500">
+              Imported questions are saved to the bank and attached to this paper automatically.
+            </p>
+          </details>
 
           <Card>
             <CardBody>

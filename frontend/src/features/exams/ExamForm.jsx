@@ -187,8 +187,10 @@ export function ExamForm({ open, exam, role, onClose, onSaved }) {
         negativeMarks: values.negativeMarkingEnabled ? values.negativeMarks ?? 0 : 0,
         facultyIds: isHod ? values.facultyIds ?? [] : undefined,
       }
-      await (isEditing ? examsApi.update(exam._id, payload) : examsApi.create(payload))
-      onSaved?.()
+      // The created examination is handed back so the caller can send the
+      // user straight to its paper — creating a draft is only half the job.
+      const saved = await (isEditing ? examsApi.update(exam._id, payload) : examsApi.create(payload))
+      onSaved?.(saved)
     } catch (caught) {
       setServerError(describeApiError(caught, 'Could not save the examination'))
     } finally {

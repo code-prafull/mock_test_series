@@ -345,10 +345,20 @@ export function ExamsPage() {
         exam={editing}
         role={role}
         onClose={() => setFormOpen(false)}
-        onSaved={() => {
+        onSaved={(saved) => {
           setFormOpen(false)
-          toast.success(editing ? 'Examination updated' : 'Draft examination created')
           refetch()
+
+          if (editing) {
+            toast.success('Examination updated')
+            return
+          }
+
+          // A draft without a paper cannot be sat, so creation lands the user
+          // on the builder instead of leaving them to find it again.
+          const id = saved?._id ?? saved?.id
+          toast.success('Draft created — now add the questions')
+          if (id) navigate(`/${role.toLowerCase()}/exams/${id}/paper`)
         }}
       />
     </div>

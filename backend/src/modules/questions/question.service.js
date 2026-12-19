@@ -296,7 +296,9 @@ export async function importMany(items, auth, req) {
     req,
   })
 
-  return { created: created.length, failed }
+  // `ids` lets a caller (the paper builder) attach what it just imported
+  // without a second round-trip through the bank.
+  return { created: created.length, ids: created, failed }
 }
 
 export default { list, get, filters, create, update, remove, importMany }
