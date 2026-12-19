@@ -54,9 +54,29 @@ const attemptSchema = new Schema(
 
     /** Denormalised so monitoring does not count answers on every poll. */
     answeredCount: { type: Number, default: 0, min: 0 },
+
+    /**
+     * Proctoring (PRD 8.11): how often the candidate left the paper —
+     * tab switches and window blurs. The client reports them; this counter
+     * is what the invigilator's room and the results view read.
+     */
+    tabSwitches: { type: Number, default: 0, min: 0 },
+
+    /**
+     * Recent violation events, newest last, capped at `MAX_VIOLATIONS` so a
+     * client that fires in a loop cannot grow this document without bound.
+     * Only types worth an audit trail land here; counts live above.
+     */
+    violations: {
+      type: [{ _id: false, type: { type: String, maxlength: 40 }, at: { type: Date } }],
+      default: [],
+    },
   },
   { timestamps: true },
 )
+
+/** Oldest events fall off first — the report keeps the most recent ones. */
+export const MAX_VIOLATIONS = 50
 
 // One student sits a given examination exactly once. This unique index is the
 // real duplicate-attempt defence: two racing "start" requests cannot both win.

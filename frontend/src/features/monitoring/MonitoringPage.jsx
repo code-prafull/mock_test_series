@@ -346,6 +346,7 @@ export function MonitoringPage() {
                     <th className="py-2 pr-3">Candidate</th>
                     <th className="py-2 pr-3">Group</th>
                     <th className="py-2 pr-3">Status</th>
+                    <th className="py-2 pr-3 text-center">Flags</th>
                     <th className="py-2 pr-3 text-right">Answered</th>
                     <th className="py-2 pr-3 text-right">Time left</th>
                     <th className="py-2 pr-3">Last activity</th>
@@ -366,6 +367,15 @@ export function MonitoringPage() {
                         <Badge tone={ROW_TONE[row.status] ?? 'slate'}>
                           {ROW_LABEL[row.status] ?? row.status}
                         </Badge>
+                      </td>
+                      <td className="py-2.5 pr-3 text-center">
+                        {row.tabSwitches > 0 ? (
+                          <Badge tone={row.tabSwitches >= 3 ? 'rose' : 'amber'}>
+                            ⚠ {row.tabSwitches}
+                          </Badge>
+                        ) : (
+                          <span className="text-slate-300">—</span>
+                        )}
                       </td>
                       <td className="py-2.5 pr-3 text-right tabular-nums text-slate-700">
                         {row.answeredCount}

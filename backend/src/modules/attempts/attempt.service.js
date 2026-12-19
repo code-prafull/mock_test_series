@@ -4,7 +4,7 @@ import { ExamQuestion } from '../exams/examPaper.model.js'
 import { User } from '../users/user.model.js'
 import { recordAudit, SYSTEM_ACTOR } from '../audit/audit.service.js'
 import { OPTION_IDS } from '../questions/question.model.js'
-import { Attempt, ATTEMPT_STATUS } from './attempt.model.js'
+import { Attempt, ATTEMPT_STATUS, MAX_VIOLATIONS } from './attempt.model.js'
 import { StudentAnswer } from './studentAnswer.model.js'
 import { evaluateAfterFinalisation } from '../results/result.service.js'
 import { emitToExam } from '../../realtime/io.js'
@@ -36,6 +36,8 @@ export function toAttemptView(attempt) {
     submissionReason: attempt.submissionReason ?? null,
     answeredCount: attempt.answeredCount ?? 0,
     lastActivityAt: attempt.lastActivityAt?.toISOString() ?? null,
+    /** Proctoring: how often this candidate left the paper (PRD 8.11). */
+    tabSwitches: attempt.tabSwitches ?? 0,
   }
 }
 
@@ -563,6 +565,62 @@ export async function saveAnswer(auth, attemptId, questionId, patch, req) {
 
 /* -------------------------------------------------------- submission */
 
+/* ---------------------------------------------------------- proctoring */
+
+/**
+ * PRD 8.11 — the student's browser reports that it left the paper.
+ *
+ * The payload carries only *what* happened; the count is owned here, so a
+ * client cannot reset, under-report or replay an old value. Only an open
+ * attempt can accrue violations, and a late beacon after submission answers
+ * exactly like `saveAnswer` does — it cannot rewrite a finished record.
+ */
+export async function reportViolation(auth, attemptId, type, req) {
+  const attempt = await loadOwnAttempt(attemptId, auth)
+
+  if (attempt.status !== ATTEMPT_STATUS.IN_PROGRESS) {
+    throw ApiError.conflict('This examination has already been submitted', 'ATTEMPT_CLOSED')
+  }
+  if (isExpired(attempt)) {
+    await finaliseIfExpired(attempt, { auth, req })
+    throw ApiError.conflict('The time for this examination has ended', 'ATTEMPT_EXPIRED')
+  }
+
+  const now = new Date()
+  // Leaving the paper is what the invigilator counts; a blocked copy or
+  // shortcut is recorded but does not consume the student's warnings.
+  const countsAsSwitch = type === 'TAB_SWITCH' || type === 'WINDOW_BLUR'
+
+  const update = {
+    $push: {
+      violations: { $each: [{ type, at: now }], $slice: -MAX_VIOLATIONS },
+    },
+  }
+  if (countsAsSwitch) update.$inc = { tabSwitches: 1 }
+
+  const updated = await Attempt.findOneAndUpdate(
+    { _id: attempt._id, status: ATTEMPT_STATUS.IN_PROGRESS },
+    update,
+    { new: true },
+  )
+
+  // PRD 8.11 — the room learns at once rather than on its next poll.
+  emitToExam(attempt.examId, 'attempt:violation', {
+    attemptId: attempt._id.toString(),
+    studentId: auth.userId,
+    type,
+    tabSwitches: updated?.tabSwitches ?? 0,
+    at: now.toISOString(),
+  })
+
+  return {
+    recorded: true,
+    type,
+    tabSwitches: updated?.tabSwitches ?? 0,
+    at: now.toISOString(),
+  }
+}
+
 /**
  * PRD 8.10 manual submission.
  *
@@ -662,5 +720,6 @@ export default {
   getQuestions,
   getAnswers,
   saveAnswer,
+  reportViolation,
   submitAttempt,
 }

@@ -76,7 +76,7 @@ async function expectedStudents(exam, attempts) {
 async function loadRows(exam) {
   const attempts = await Attempt.find({ examId: exam._id })
     .select(
-      'studentId status startedAt expiresAt submittedAt lastActivityAt answeredCount obtainedMarks submissionReason',
+      'studentId status startedAt expiresAt submittedAt lastActivityAt answeredCount obtainedMarks submissionReason tabSwitches',
     )
     .lean()
 
@@ -107,6 +107,8 @@ async function loadRows(exam) {
       answeredCount: attempt?.answeredCount ?? 0,
       obtainedMarks: attempt?.obtainedMarks ?? null,
       submissionReason: attempt?.submissionReason ?? null,
+      /** Proctoring flag — how often this candidate left the paper. */
+      tabSwitches: attempt?.tabSwitches ?? 0,
     }
   })
 

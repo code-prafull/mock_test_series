@@ -14,6 +14,16 @@ import { summarise } from './questionStatus'
 
 const DIFFICULTY_TONE = { EASY: 'emerald', MEDIUM: 'sky', HARD: 'amber' }
 
+/**
+ * How many times a candidate may leave the paper before it submits itself.
+ * The count is enforced by the browser for the warning, and recorded by the
+ * server for the invigilator — neither trusts the other's tally.
+ */
+const MAX_TAB_SWITCHES = 3
+
+/** Combinations that would copy, print or expose the paper. */
+const BLOCKED_COMBOS = ['c', 'v', 'x', 'u', 'p', 's']
+
 /** Codes where the student should be told plainly that the attempt is over. */
 const FINAL_CODES = new Set([
   'ATTEMPT_EXPIRED',
@@ -64,6 +74,18 @@ export function ExamAttemptPage() {
   const [submitting, setSubmitting] = useState(false)
   const [submitError, setSubmitError] = useState(null)
 
+  /* ---------------- proctoring ---------------- */
+  const [switches, setSwitches] = useState(0)
+  const [leaveOpen, setLeaveOpen] = useState(false)
+  const [blockNotice, setBlockNotice] = useState(null)
+  const switchesRef = useRef(0)
+  const lastLeaveRef = useRef(0)
+  const lastReportRef = useRef({})
+  /** Latest `recordLeave`, so listeners registered once never go stale. */
+  const proctorRef = useRef(null)
+  /** Same idea for the fire-and-forget reporter used by the blockers. */
+  const reportRef = useRef(null)
+
   const attemptId = session?.attempt?.id ?? null
   const exam = session?.exam ?? null
   const questions = session?.questions ?? []
@@ -87,6 +109,10 @@ export function ExamAttemptPage() {
         setSession(payload)
         setAnswers(payload.answers ?? {})
         setIndex(0)
+        // A reload must not hand back a clean slate — the server's tally is
+        // the one that counts.
+        switchesRef.current = payload.attempt?.tabSwitches ?? 0
+        setSwitches(switchesRef.current)
         setVisited(() => new Set(payload.questions?.[0]?.id ? [payload.questions[0].id] : []))
         setPhase('running')
       } catch (caught) {
@@ -170,6 +196,122 @@ export function ExamAttemptPage() {
     window.addEventListener('beforeunload', handler)
     return () => window.removeEventListener('beforeunload', handler)
   }, [phase, isSaving, hasSaveError])
+
+  /* ---------------- proctoring ---------------- */
+
+  /** Fire-and-forget: proctoring must never interrupt the examination. */
+  function reportToServer(type) {
+    if (!attemptId) return
+    const now = Date.now()
+    if (now - (lastReportRef.current[type] ?? 0) < 1000) return
+    lastReportRef.current[type] = now
+    attemptsApi.reportViolation(attemptId, { type }).catch(() => {})
+  }
+
+  /**
+   * The candidate left the paper — another tab, another window, minimize.
+   *
+   * One physical switch usually fires two events (`blur` then
+   * `visibilitychange`), so a single throttle keeps them one warning. The
+   * third warning submits the paper instead of warning again.
+   */
+  function recordLeave(type) {
+    if (phase !== 'running' || !attemptId) return
+
+    const now = Date.now()
+    if (now - lastLeaveRef.current < 1000) return
+    lastLeaveRef.current = now
+
+    const count = switchesRef.current + 1
+    switchesRef.current = count
+    setSwitches(count)
+    reportToServer(type)
+
+    if (count >= MAX_TAB_SWITCHES) {
+      setLeaveOpen(false)
+      // Answers first: whatever is queued still fits inside the deadline.
+      flushQueue().then(() => finalise('screen'))
+      return
+    }
+    setLeaveOpen(true)
+  }
+
+  /** Listeners are registered once; the refs keep their handlers current. */
+  useEffect(() => {
+    proctorRef.current = recordLeave
+    reportRef.current = reportToServer
+  })
+
+  // Leaving the paper, whichever way it happens.
+  useEffect(() => {
+    if (phase !== 'running' || !attemptId) return undefined
+
+    const onVisibility = () => {
+      if (document.visibilityState === 'hidden') proctorRef.current?.('TAB_SWITCH')
+    }
+    const onBlur = () => proctorRef.current?.('WINDOW_BLUR')
+
+    document.addEventListener('visibilitychange', onVisibility)
+    window.addEventListener('blur', onBlur)
+    return () => {
+      document.removeEventListener('visibilitychange', onVisibility)
+      window.removeEventListener('blur', onBlur)
+    }
+  }, [phase, attemptId])
+
+  /**
+   * The paper cannot be copied out: clipboard events, the context menu and
+   * the shortcuts that print, save or reveal the source are all inert.
+   */
+  useEffect(() => {
+    if (phase !== 'running') return undefined
+
+    const block = (message, type) => (event) => {
+      event.preventDefault()
+      reportRef.current?.(type)
+      setBlockNotice(message)
+    }
+
+    const onKey = (event) => {
+      const key = (event.key || '').toLowerCase()
+      const mod = event.ctrlKey || event.metaKey
+      const combo = mod && !event.altKey && BLOCKED_COMBOS.includes(key)
+      const devTools =
+        key === 'f12' || (mod && event.shiftKey && ['i', 'j', 'c'].includes(key))
+      if (!combo && !devTools) return
+      event.preventDefault()
+      reportRef.current?.('SHORTCUT_BLOCKED')
+      setBlockNotice('Copying, printing and page shortcuts are disabled during the examination.')
+    }
+
+    const onCopy = block('Copying is disabled during the examination.', 'COPY_BLOCKED')
+    const onCut = block('Cutting is disabled during the examination.', 'COPY_BLOCKED')
+    const onPaste = block('Pasting is disabled during the examination.', 'PASTE_BLOCKED')
+    const onContextMenu = block(
+      'The context menu is disabled during the examination.',
+      'SHORTCUT_BLOCKED',
+    )
+
+    document.addEventListener('copy', onCopy)
+    document.addEventListener('cut', onCut)
+    document.addEventListener('paste', onPaste)
+    document.addEventListener('contextmenu', onContextMenu)
+    document.addEventListener('keydown', onKey, true)
+    return () => {
+      document.removeEventListener('copy', onCopy)
+      document.removeEventListener('cut', onCut)
+      document.removeEventListener('paste', onPaste)
+      document.removeEventListener('contextmenu', onContextMenu)
+      document.removeEventListener('keydown', onKey, true)
+    }
+  }, [phase])
+
+  // The blocked-action notice explains itself and then gets out of the way.
+  useEffect(() => {
+    if (!blockNotice) return undefined
+    const timer = setTimeout(() => setBlockNotice(null), 2500)
+    return () => clearTimeout(timer)
+  }, [blockNotice])
 
   /* ---------------- actions ---------------- */
 
@@ -411,6 +553,22 @@ export function ExamAttemptPage() {
                   : 'No changes yet'}
           </span>
 
+          {switches > 0 && (
+            <span
+              className={cx(
+                'rounded-lg px-2.5 py-1 text-xs font-semibold',
+                switches >= MAX_TAB_SWITCHES - 1
+                  ? 'bg-rose-50 text-rose-700'
+                  : 'bg-amber-50 text-amber-700',
+              )}
+              role="status"
+              aria-live="polite"
+              aria-label="Tab switch warnings"
+            >
+              ⚠ {switches}/{MAX_TAB_SWITCHES} tab switches
+            </span>
+          )}
+
           <Button variant="danger" size="sm" onClick={openSubmit}>
             Submit examination
           </Button>
@@ -648,6 +806,37 @@ export function ExamAttemptPage() {
           )}
         </div>
       </Modal>
+
+      {/* ---------------- Proctoring warning ---------------- */}
+      <Modal
+        open={leaveOpen}
+        onClose={() => setLeaveOpen(false)}
+        title="You left the examination window"
+        subtitle={exam.title}
+        footer={<Button onClick={() => setLeaveOpen(false)}>Back to the paper</Button>}
+      >
+        <div className="space-y-3">
+          <p className="text-sm text-slate-600">
+            Switching tabs or windows while writing is recorded for the invigilator.
+            This is warning <strong>{switches}</strong> of {MAX_TAB_SWITCHES}.
+          </p>
+          <p className="rounded-lg bg-rose-50 px-3 py-2 text-sm text-rose-700">
+            On warning {MAX_TAB_SWITCHES} your paper will be submitted automatically, so stay on
+            this window.
+          </p>
+        </div>
+      </Modal>
+
+      {/* ---------------- Blocked-action notice ---------------- */}
+      {blockNotice && (
+        <div
+          role="status"
+          aria-live="polite"
+          className="fixed inset-x-0 bottom-5 z-30 mx-auto w-fit max-w-[90vw] rounded-lg bg-slate-900 px-4 py-2 text-sm font-medium text-white shadow-lg"
+        >
+          {blockNotice}
+        </div>
+      )}
     </div>
   )
 }

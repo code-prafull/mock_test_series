@@ -52,4 +52,15 @@ export const submit = asyncHandler(async (req, res) => {
   return ok(res, result, result.alreadyFinalised ? 'Attempt already submitted' : 'Examination submitted')
 })
 
-export default { myExams, start, get, questions, answers, saveAnswer, submit }
+/** POST /attempts/:attemptId/violations — proctoring report (PRD 8.11). */
+export const reportViolation = asyncHandler(async (req, res) => {
+  const result = await service.reportViolation(
+    req.auth,
+    req.params.attemptId,
+    validated(req, 'body').type,
+    req,
+  )
+  return ok(res, result, 'Violation recorded')
+})
+
+export default { myExams, start, get, questions, answers, saveAnswer, reportViolation, submit }

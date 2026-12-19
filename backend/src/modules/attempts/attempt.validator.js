@@ -32,4 +32,17 @@ export const submitAttemptSchema = z
   })
   .optional()
 
-export default { saveAnswerSchema, submitAttemptSchema }
+/**
+ * POST /attempts/:attemptId/violations — proctoring report (PRD 8.11).
+ *
+ * The count is derived server-side from the attempt, never taken from the
+ * payload: a client can only say *what* happened, not *how many times* it
+ * has happened already.
+ */
+export const reportViolationSchema = z.object({
+  type: z.enum(['TAB_SWITCH', 'WINDOW_BLUR', 'COPY_BLOCKED', 'PASTE_BLOCKED', 'SHORTCUT_BLOCKED'], {
+    errorMap: () => ({ message: 'Unknown violation type' }),
+  }),
+})
+
+export default { saveAnswerSchema, submitAttemptSchema, reportViolationSchema }

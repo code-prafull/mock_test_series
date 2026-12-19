@@ -25,6 +25,13 @@ export const attemptsApi = {
   /** Idempotent: a retried payload overwrites rather than duplicates. */
   saveAnswer: (attemptId, questionId, body) =>
     http.put(`/attempts/${attemptId}/answers/${questionId}`, body),
+
+  /**
+   * Proctoring report (PRD 8.11) — the browser says it left the paper.
+   * The server owns the count; this only says what happened, and a failure
+   * here must never interrupt the examination itself.
+   */
+  reportViolation: (attemptId, body) => http.post(`/attempts/${attemptId}/violations`, body ?? {}),
 }
 
 export default attemptsApi

@@ -4,7 +4,7 @@ import * as controller from './attempt.controller.js'
 import { validate } from '../../middleware/validate.js'
 import { authenticate, authorize } from '../../middleware/authenticate.js'
 import { ROLES } from '../users/roles.js'
-import { saveAnswerSchema, submitAttemptSchema } from './attempt.validator.js'
+import { saveAnswerSchema, submitAttemptSchema, reportViolationSchema } from './attempt.validator.js'
 
 /**
  * Attempt routes, mounted at /attempts by app.js.
@@ -26,6 +26,7 @@ router.get('/:attemptId', controller.get)
 router.get('/:attemptId/questions', controller.questions)
 router.get('/:attemptId/answers', controller.answers)
 router.put('/:attemptId/answers/:questionId', validate(saveAnswerSchema), controller.saveAnswer)
+router.post('/:attemptId/violations', validate(reportViolationSchema), controller.reportViolation)
 router.post('/:attemptId/submit', validate(submitAttemptSchema), controller.submit)
 
 export default router
