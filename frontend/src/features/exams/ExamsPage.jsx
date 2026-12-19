@@ -359,7 +359,10 @@ export function ExamsPage() {
           if (report?.error) {
             toast.error(`Examination created — but ${report.error}`)
           } else if (report?.created) {
-            const skipped = report.failed ? ` · ${report.failed} skipped` : ''
+            // `failed` is an array from the import endpoint (a plain number on
+            // the error report), so count whichever shape arrives.
+            const failedCount = Array.isArray(report.failed) ? report.failed.length : report.failed ?? 0
+            const skipped = failedCount > 0 ? ` · ${failedCount} skipped` : ''
             toast.success(
               `Examination created — ${report.created} question${report.created === 1 ? '' : 's'} added${skipped}`,
             )
